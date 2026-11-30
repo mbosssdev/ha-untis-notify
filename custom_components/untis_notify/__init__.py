@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 
@@ -113,7 +112,9 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         from homeassistant.components.http import StaticPathConfig  # noqa: PLC0415
 
         folder = Path(__file__).parent / "frontend"
-        version = json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
+        from homeassistant.loader import async_get_integration  # noqa: PLC0415
+
+        version = str((await async_get_integration(hass, DOMAIN)).version)
         await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(folder), False)])
         await panel_custom.async_register_panel(
             hass, frontend_url_path=PANEL_URL, webcomponent_name="untis-notify-panel",
