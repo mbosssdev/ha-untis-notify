@@ -1,4 +1,4 @@
-"""Untis Benachrichtigungen: WebUntis reminders via Telegram/WhatsApp/notify and homework phone calls."""
+"""Untis Benachrichtigungen: WebUntis reminders via Telegram/WhatsApp/notify and WhatsApp calls that read homework."""
 
 from __future__ import annotations
 
@@ -6,28 +6,40 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import DOMAIN, SUBENTRY_SCHEDULE
 from .manager import UntisNotifyManager
+from .schedule import Schedule
 
-PLATFORMS = [Platform.SENSOR, Platform.BUTTON]
+PLATFORMS = [Platform.SENSOR, Platform.BUTTON, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type UntisNotifyConfigEntry = ConfigEntry[UntisNotifyManager]
 
 ATTR_ENTRY = "config_entry_id"
+ATTR_SCHEDULE = "schedule"
 ATTR_TO = "to"
-ATTR_DAYS = "days"
+ATTR_MESSAGE = "message"
+ATTR_CLIENT = "client_id"
+ATTR_WAIT = "wait"
 
-BASE_SCHEMA = {vol.Optional(ATTR_ENTRY): cv.string}
-CALL_SCHEMA = vol.Schema({**BASE_SCHEMA, vol.Optional(ATTR_TO): cv.string,
-                          vol.Optional(ATTR_DAYS): vol.All(vol.Coerce(int), vol.Range(min=1, max=14))})
-SEND_SCHEMA = vol.Schema({**BASE_SCHEMA, vol.Optional(ATTR_DAYS): vol.All(vol.Coerce(int), vol.Range(min=1, max=14))})
-REFRESH_SCHEMA = vol.Schema(BASE_SCHEMA)
+RUN_SCHEMA = vol.Schema({
+    vol.Optional(ATTR_ENTRY): cv.string,
+    vol.Required(ATTR_SCHEDULE): cv.string,
+    vol.Optional(ATTR_TO): vol.All(cv.ensure_list, [cv.string]),
+    vol.Optional(ATTR_WAIT, default=False): cv.boolean,
+})
+CALL_SCHEMA = vol.Schema({
+    vol.Optional(ATTR_ENTRY): cv.string,
+    vol.Required(ATTR_TO): cv.string,
+    vol.Optional(ATTR_MESSAGE): cv.string,
+    vol.Optional(ATTR_CLIENT, default="default"): cv.string,
+})
+ENTRY_SCHEMA = vol.Schema({vol.Optional(ATTR_ENTRY): cv.string})
 
 
 def _managers(hass: HomeAssistant, call: ServiceCall) -> list[UntisNotifyManager]:
@@ -35,26 +47,48 @@ def _managers(hass: HomeAssistant, call: ServiceCall) -> list[UntisNotifyManager
     if entry_id := call.data.get(ATTR_ENTRY):
         entries = [e for e in entries if e.entry_id == entry_id]
     if not entries:
-        raise ServiceValidationError("Kein geladener Untis-Benachrichtigungen-Eintrag gefunden.")
+        raise ServiceValidationError("Kein geladener Eintrag von Untis Benachrichtigungen gefunden.")
     return [e.runtime_data for e in entries]
 
 
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    async def call_homework(call: ServiceCall) -> None:
-        for manager in _managers(hass, call):
-            await manager.async_call_homework(call.data.get(ATTR_TO), call.data.get(ATTR_DAYS))
+def _find_schedule(hass: HomeAssistant, call: ServiceCall) -> Schedule:
+    wanted = call.data[ATTR_SCHEDULE].strip().lower()
+    for manager in _managers(hass, call):
+        for schedule in manager.schedules.values():
+            if wanted in (schedule.id.lower(), schedule.name.lower()):
+                return schedule
+    raise ServiceValidationError(f"Ablauf „{call.data[ATTR_SCHEDULE]}“ nicht gefunden.")
 
-    async def send_homework(call: ServiceCall) -> None:
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    async def run(call: ServiceCall) -> ServiceResponse:
+        schedule = _find_schedule(hass, call)
+        if call.data[ATTR_WAIT]:
+            return await schedule.async_run(False, call.data.get(ATTR_TO))
+        schedule.start(False, call.data.get(ATTR_TO))
+        return None
+
+    async def call_now(call: ServiceCall) -> ServiceResponse:
+        manager = _managers(hass, call)[0]
+        if manager.overview is None:
+            await manager.async_refresh()
+        text = call.data.get(ATTR_MESSAGE) or manager.overview_speech
+        return await manager.async_call(call.data[ATTR_CLIENT], call.data[ATTR_TO], text)
+
+    async def send_overview(call: ServiceCall) -> None:
         for manager in _managers(hass, call):
-            await manager.async_send_homework(call.data.get(ATTR_DAYS))
+            await manager.async_refresh()
+            await manager.async_send("📝 Übersicht", manager.overview_message)
 
     async def refresh(call: ServiceCall) -> None:
         for manager in _managers(hass, call):
             await manager.async_refresh()
 
-    hass.services.async_register(DOMAIN, "call_homework", call_homework, schema=CALL_SCHEMA)
-    hass.services.async_register(DOMAIN, "send_homework", send_homework, schema=SEND_SCHEMA)
-    hass.services.async_register(DOMAIN, "refresh", refresh, schema=REFRESH_SCHEMA)
+    hass.services.async_register(DOMAIN, "run", run, schema=RUN_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, "call", call_now, schema=CALL_SCHEMA,
+                                 supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, "send_overview", send_overview, schema=ENTRY_SCHEMA)
+    hass.services.async_register(DOMAIN, "refresh", refresh, schema=ENTRY_SCHEMA)
     return True
 
 
@@ -62,6 +96,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: UntisNotifyConfigEntry) 
     manager = UntisNotifyManager(hass, entry)
     entry.runtime_data = manager
     await manager.async_start()
+    for subentry in entry.subentries.values():
+        if subentry.subentry_type == SUBENTRY_SCHEDULE:
+            manager.schedules[subentry.subentry_id] = Schedule(manager, subentry)
+    await manager.async_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True

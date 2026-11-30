@@ -1,33 +1,50 @@
-call_homework:
+run:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: untis_notify
+    schedule:
+      required: true
+      example: "Hausübungen am Heimweg"
+      selector:
+        text:
+    to:
+      example: "+436641234567"
+      selector:
+        text:
+          type: tel
+          multiple: true
+    wait:
+      default: false
+      selector:
+        boolean:
+call:
   fields:
     config_entry_id:
       selector:
         config_entry:
           integration: untis_notify
     to:
+      required: true
       example: "+436641234567"
       selector:
         text:
           type: tel
-    days:
-      example: 3
+    message:
       selector:
-        number:
-          min: 1
-          max: 14
-          mode: box
-send_homework:
+        text:
+          multiline: true
+    client_id:
+      default: default
+      selector:
+        text:
+send_overview:
   fields:
     config_entry_id:
       selector:
         config_entry:
           integration: untis_notify
-    days:
-      selector:
-        number:
-          min: 1
-          max: 14
-          mode: box
 refresh:
   fields:
     config_entry_id:

@@ -3,16 +3,18 @@
     "step": {
       "user": {
         "title": "Untis notifications",
-        "description": "Choose the WebUntis sources and how you want to be notified.",
+        "description": "Choose the WebUntis sources and how you want to be notified. Everything can be fine-tuned later under “Configure”.",
         "data": {
-          "name": "Name",
+          "name": "Name (e.g. the child's name)",
           "timetable_calendar": "Timetable calendar",
           "homework_entity": "Homework (sensor or calendar)",
-          "channel": "Notify via"
+          "exam_calendar": "Exam calendar (optional)",
+          "channel": "Send messages via"
         },
         "data_description": {
           "timetable_calendar": "Calendar with the lessons, e.g. from “WebUntis (QR login)” or “Untis”.",
-          "homework_entity": "Homework list sensor of the Untis integration (attribute homeworks) or a homework calendar."
+          "homework_entity": "Homework list sensor of the Untis integration (attribute homeworks) or a homework calendar.",
+          "exam_calendar": "e.g. “… exams” of the Untis integration."
         }
       },
       "channel": {
@@ -22,51 +24,23 @@
           "telegram_config_entry": "Telegram bot",
           "telegram_chat_id": "Chat ID(s) (optional, comma separated)",
           "whatsapp_client": "WhatsApp account (clientId)",
-          "whatsapp_to": "WhatsApp recipient (number with country code)",
+          "whatsapp_to": "Recipient (number with country code or group JID)",
           "notify_target": "Notify service or entity, e.g. notify.mobile_app_phone"
         }
       },
-      "lessons": {
-        "title": "Lesson notifications",
-        "data": {
-          "notify_before_start": "Notify before a lesson starts",
-          "minutes_before_start": "Minutes before start",
-          "notify_half_time": "Notify at half time",
-          "notify_before_end": "Notify before a lesson ends (with next lesson)",
-          "minutes_before_end": "Minutes before end",
-          "notify_changes": "Notify timetable changes",
-          "homework_message": "Send daily homework overview",
-          "homework_message_time": "Time of the overview"
-        }
-      },
-      "call": {
+      "first_call": {
         "title": "Homework call",
-        "description": "Calls via WhatsApp and reads the homework aloud – e.g. on the way home. Requires the “WhatsApp (TTS Calls)” add-on and the WhatsApp integration.",
+        "description": "Optional: WhatsApp calls after school and reads the homework. Add more calls and messages (time, weekdays, content …) later via “Add schedule”.",
         "data": {
-          "call_enabled": "Read homework via WhatsApp call",
-          "call_to": "Call: number with country code",
-          "call_client": "WhatsApp calling account (clientId)",
-          "call_mode": "When to call",
-          "call_after_school_minutes": "Minutes after school ends",
-          "call_time": "Fixed time",
-          "call_weekdays": "Weekdays",
-          "homework_days": "Homework of the next … days",
-          "include_overdue": "Mention overdue homework",
-          "call_greeting": "Greeting",
-          "call_max_length": "Maximum spoken text length (characters)",
-          "call_skip_if_empty": "Don't call if there is no homework",
-          "call_send_text": "Also send the full list as a message"
-        },
-        "data_description": {
-          "call_to": "The number must be in the WhatsApp add-on's outgoing allowlist.",
-          "call_max_length": "The WhatsApp add-on speaks at most 300 characters. Longer lists are shortened.",
-          "call_after_school_minutes": "For “after school”: end of today's last lesson + these minutes."
+          "phone": "Number (empty = later)",
+          "offset_minutes": "Minutes after school ends"
         }
       }
     },
     "error": {
-      "call_to_required": "Please enter a phone number.",
-      "weekday_required": "Select at least one weekday."
+      "recipient_required": "Enter at least one phone number for calls.",
+      "weekday_required": "Select at least one weekday.",
+      "content_required": "Select some content or enter a custom text."
     },
     "abort": {
       "already_configured": "This timetable is already configured."
@@ -74,6 +48,30 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "Settings",
+        "description": "Calls and scheduled messages are separate “schedules”: entry ⋮ → “Add schedule”.",
+        "menu_options": {
+          "sources": "Sources & channel",
+          "reminders": "Lesson reminders",
+          "changes": "Timetable changes",
+          "save": "Save"
+        }
+      },
+      "sources": {
+        "title": "Sources & channel",
+        "data": {
+          "timetable_calendar": "Timetable calendar",
+          "homework_entity": "Homework (sensor or calendar)",
+          "exam_calendar": "Exam calendar (optional)",
+          "channel": "Send messages via"
+        },
+        "data_description": {
+          "timetable_calendar": "Calendar with the lessons, e.g. from “WebUntis (QR login)” or “Untis”.",
+          "homework_entity": "Homework list sensor of the Untis integration (attribute homeworks) or a homework calendar.",
+          "exam_calendar": "e.g. “… exams” of the Untis integration."
+        }
+      },
       "channel": {
         "title": "Message channel",
         "description": "Settings for {channel}.",
@@ -81,64 +79,216 @@
           "telegram_config_entry": "Telegram bot",
           "telegram_chat_id": "Chat ID(s) (optional, comma separated)",
           "whatsapp_client": "WhatsApp account (clientId)",
-          "whatsapp_to": "WhatsApp recipient (number with country code)",
+          "whatsapp_to": "Recipient (number with country code or group JID)",
           "notify_target": "Notify service or entity, e.g. notify.mobile_app_phone"
         }
       },
-      "lessons": {
-        "title": "Lesson notifications",
+      "reminders": {
+        "title": "Lesson reminders",
         "data": {
           "notify_before_start": "Notify before a lesson starts",
           "minutes_before_start": "Minutes before start",
+          "only_first_lesson": "… only before the first lesson of the day",
+          "only_room_change": "… only when the room changes",
           "notify_half_time": "Notify at half time",
           "notify_before_end": "Notify before a lesson ends (with next lesson)",
           "minutes_before_end": "Minutes before end",
+          "only_last_lesson": "… only before the end of the last lesson"
+        },
+        "sections": {
+          "filters": {
+            "name": "When to remind",
+            "data": {
+              "reminder_weekdays": "Weekdays",
+              "active_from": "Only from",
+              "active_to": "Only until",
+              "ignore_subjects": "Ignore subjects (short code or name)"
+            }
+          },
+          "templates": {
+            "name": "Custom texts",
+            "description": "Variables: subject, short, room, teacher, rooms, start, end, minutes, minutes_left, lessons_after, school_end, is_first, is_last, room_changed, next_subject, next_rooms, next_start, default_title, default_message. Empty = default text.",
+            "data": {
+              "template_start_title": "Template “lesson starts” – title",
+              "template_start_message": "Template “lesson starts” – text",
+              "template_half_title": "Template “half time” – title",
+              "template_half_message": "Template “half time” – text",
+              "template_end_title": "Template “lesson ends” – title",
+              "template_end_message": "Template “lesson ends” – text"
+            }
+          }
+        }
+      },
+      "changes": {
+        "title": "Timetable changes",
+        "data": {
           "notify_changes": "Notify timetable changes",
-          "homework_message": "Send daily homework overview",
-          "homework_message_time": "Time of the overview"
-        }
-      },
-      "call": {
-        "title": "Homework call",
-        "description": "Calls via WhatsApp and reads the homework aloud – e.g. on the way home. Requires the “WhatsApp (TTS Calls)” add-on and the WhatsApp integration.",
-        "data": {
-          "call_enabled": "Read homework via WhatsApp call",
-          "call_to": "Call: number with country code",
-          "call_client": "WhatsApp calling account (clientId)",
-          "call_mode": "When to call",
-          "call_after_school_minutes": "Minutes after school ends",
-          "call_time": "Fixed time",
-          "call_weekdays": "Weekdays",
-          "homework_days": "Homework of the next … days",
-          "include_overdue": "Mention overdue homework",
-          "call_greeting": "Greeting",
-          "call_max_length": "Maximum spoken text length (characters)",
-          "call_skip_if_empty": "Don't call if there is no homework",
-          "call_send_text": "Also send the full list as a message"
+          "changes_days": "Report changes for the next … days",
+          "changes_quiet_from": "Quiet time from",
+          "changes_quiet_to": "Quiet time until"
         },
         "data_description": {
-          "call_to": "The number must be in the WhatsApp add-on's outgoing allowlist.",
-          "call_max_length": "The WhatsApp add-on speaks at most 300 characters. Longer lists are shortened.",
-          "call_after_school_minutes": "For “after school”: end of today's last lesson + these minutes."
-        }
-      },
-      "init": {
-        "title": "Untis notifications",
-        "description": "Choose the WebUntis sources and how you want to be notified.",
-        "data": {
-          "timetable_calendar": "Timetable calendar",
-          "homework_entity": "Homework (sensor or calendar)",
-          "channel": "Notify via"
-        },
-        "data_description": {
-          "timetable_calendar": "Calendar with the lessons, e.g. from “WebUntis (QR login)” or “Untis”.",
-          "homework_entity": "Homework list sensor of the Untis integration (attribute homeworks) or a homework calendar."
+          "changes_quiet_from": "During quiet time changes are collected and sent at its end."
         }
       }
     },
     "error": {
-      "call_to_required": "Please enter a phone number.",
-      "weekday_required": "Select at least one weekday."
+      "recipient_required": "Enter at least one phone number for calls.",
+      "weekday_required": "Select at least one weekday.",
+      "content_required": "Select some content or enter a custom text."
+    }
+  },
+  "config_subentries": {
+    "schedule": {
+      "initiate_flow": {
+        "user": "Add schedule",
+        "reconfigure": "Edit schedule"
+      },
+      "entry_type": "Schedule",
+      "step": {
+        "user": {
+          "title": "New schedule",
+          "description": "A call and/or a message at a chosen moment.",
+          "data": {
+            "name": "Name",
+            "enabled": "Active",
+            "action": "What should happen",
+            "recipients": "Call: numbers (with country code)"
+          },
+          "data_description": {
+            "recipients": "Called one after another. Each number must be in the WhatsApp add-on's outgoing allowlist."
+          },
+          "sections": {
+            "when": {
+              "name": "When",
+              "data": {
+                "trigger": "Moment",
+                "time": "Time (for “fixed time”)",
+                "offset_minutes": "Offset in minutes (negative = before)",
+                "lesson_number": "Lesson no. (for “after/before lesson no.”)",
+                "weekdays": "Weekdays",
+                "day_condition": "Only on …",
+                "free_day_time": "Time on days without school",
+                "not_before": "Not before",
+                "not_after": "Not after"
+              },
+              "data_description": {
+                "offset_minutes": "For school start/end and lesson no. Example: 10 = 10 minutes after school ends.",
+                "free_day_time": "Only for school-relative moments: empty = nothing happens on days without school.",
+                "not_before": "Moments are moved into this window."
+              }
+            },
+            "content_section": {
+              "name": "What is said / sent",
+              "data": {
+                "content": "Content (in this order)",
+                "homework_days": "Homework of the next … days",
+                "exam_days": "Exams of the next … days",
+                "plan_day": "Timetable of",
+                "subject_filter": "Only these subjects (empty = all)",
+                "greeting": "Greeting",
+                "closing": "Closing sentence",
+                "skip_if_empty": "Skip when there is nothing to say",
+                "template": "Custom text (template, replaces the content)"
+              },
+              "data_description": {
+                "template": "Jinja template. Variables: default, default_message, homework (list with day, subject, text, spoken), overdue, exams, plan (count, start, end, first_subject, first_room), changes, today, weekday, name. Example: {{ default }} Good luck!",
+                "skip_if_empty": "No homework, exams or changes → no call / message."
+              }
+            },
+            "call_section": {
+              "name": "Call details",
+              "data": {
+                "call_client": "WhatsApp calling account (clientId)",
+                "max_length": "Maximum spoken text length (characters)",
+                "retries": "Retry when not answered (count)",
+                "retry_minutes": "Minutes between retries",
+                "send_text_too": "Also send as message",
+                "fallback_message": "Send message if nobody answers"
+              },
+              "data_description": {
+                "max_length": "More than 300 characters needs the “WhatsApp (TTS Calls)” add-on 3.5.0-tts3 or newer, otherwise the text is shortened.",
+                "retries": "Needs add-on 3.5.0-tts3 or newer (reports whether the call was answered)."
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Edit schedule",
+          "description": "",
+          "data": {
+            "name": "Name",
+            "enabled": "Active",
+            "action": "What should happen",
+            "recipients": "Call: numbers (with country code)"
+          },
+          "data_description": {
+            "recipients": "Called one after another. Each number must be in the WhatsApp add-on's outgoing allowlist."
+          },
+          "sections": {
+            "when": {
+              "name": "When",
+              "data": {
+                "trigger": "Moment",
+                "time": "Time (for “fixed time”)",
+                "offset_minutes": "Offset in minutes (negative = before)",
+                "lesson_number": "Lesson no. (for “after/before lesson no.”)",
+                "weekdays": "Weekdays",
+                "day_condition": "Only on …",
+                "free_day_time": "Time on days without school",
+                "not_before": "Not before",
+                "not_after": "Not after"
+              },
+              "data_description": {
+                "offset_minutes": "For school start/end and lesson no. Example: 10 = 10 minutes after school ends.",
+                "free_day_time": "Only for school-relative moments: empty = nothing happens on days without school.",
+                "not_before": "Moments are moved into this window."
+              }
+            },
+            "content_section": {
+              "name": "What is said / sent",
+              "data": {
+                "content": "Content (in this order)",
+                "homework_days": "Homework of the next … days",
+                "exam_days": "Exams of the next … days",
+                "plan_day": "Timetable of",
+                "subject_filter": "Only these subjects (empty = all)",
+                "greeting": "Greeting",
+                "closing": "Closing sentence",
+                "skip_if_empty": "Skip when there is nothing to say",
+                "template": "Custom text (template, replaces the content)"
+              },
+              "data_description": {
+                "template": "Jinja template. Variables: default, default_message, homework (list with day, subject, text, spoken), overdue, exams, plan (count, start, end, first_subject, first_room), changes, today, weekday, name. Example: {{ default }} Good luck!",
+                "skip_if_empty": "No homework, exams or changes → no call / message."
+              }
+            },
+            "call_section": {
+              "name": "Call details",
+              "data": {
+                "call_client": "WhatsApp calling account (clientId)",
+                "max_length": "Maximum spoken text length (characters)",
+                "retries": "Retry when not answered (count)",
+                "retry_minutes": "Minutes between retries",
+                "send_text_too": "Also send as message",
+                "fallback_message": "Send message if nobody answers"
+              },
+              "data_description": {
+                "max_length": "More than 300 characters needs the “WhatsApp (TTS Calls)” add-on 3.5.0-tts3 or newer, otherwise the text is shortened.",
+                "retries": "Needs add-on 3.5.0-tts3 or newer (reports whether the call was answered)."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "recipient_required": "Enter at least one phone number for calls.",
+        "weekday_required": "Select at least one weekday.",
+        "content_required": "Select some content or enter a custom text."
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      }
     }
   },
   "selector": {
@@ -147,13 +297,7 @@
         "telegram": "Telegram",
         "whatsapp": "WhatsApp",
         "notify": "Notify (mobile app etc.)",
-        "none": "No messages (call only)"
-      }
-    },
-    "call_mode": {
-      "options": {
-        "after_school": "After school (on the way home)",
-        "time": "At a fixed time"
+        "none": "No messages"
       }
     },
     "weekday": {
@@ -166,6 +310,45 @@
         "sat": "Saturday",
         "sun": "Sunday"
       }
+    },
+    "action": {
+      "options": {
+        "call": "WhatsApp call (read aloud)",
+        "message": "Message only",
+        "both": "Call and message"
+      }
+    },
+    "trigger": {
+      "options": {
+        "school_end": "After school (last lesson)",
+        "time": "Fixed time",
+        "school_start": "Before/after school start (first lesson)",
+        "lesson_end": "After end of lesson no.",
+        "lesson_start": "Before/after start of lesson no."
+      }
+    },
+    "day_condition": {
+      "options": {
+        "always": "all selected weekdays",
+        "school_day": "school days",
+        "free_day": "days without school",
+        "school_tomorrow": "days when there is school tomorrow"
+      }
+    },
+    "content": {
+      "options": {
+        "homework": "Homework",
+        "exams": "Exams",
+        "overdue": "Overdue homework",
+        "plan": "Timetable (start, end, first lesson)",
+        "changes": "Timetable changes (last 24 h)"
+      }
+    },
+    "plan_day": {
+      "options": {
+        "next_school_day": "next school day",
+        "today": "today"
+      }
     }
   },
   "entity": {
@@ -173,52 +356,89 @@
       "homework": {
         "name": "Homework"
       },
-      "next_call": {
-        "name": "Next call"
+      "exams": {
+        "name": "Exams"
       },
-      "last_call": {
-        "name": "Last call"
+      "next_run": {
+        "name": "Next run"
+      },
+      "last_result": {
+        "name": "Last result",
+        "state": {
+          "ok": "OK",
+          "error": "Error",
+          "unanswered": "Not answered",
+          "skipped": "Skipped",
+          "running": "Running"
+        }
       }
     },
     "button": {
-      "call_now": {
-        "name": "Call homework now"
+      "run_now": {
+        "name": "Run now"
       },
-      "send_now": {
-        "name": "Send homework now"
+      "send_overview": {
+        "name": "Send overview now"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Active"
       }
     }
   },
   "services": {
-    "call_homework": {
-      "name": "Call homework",
-      "description": "Places a WhatsApp call that reads the homework.",
+    "run": {
+      "name": "Run schedule",
+      "description": "Runs a schedule now (call and/or message).",
       "fields": {
         "config_entry_id": {
           "name": "Entry",
-          "description": "Only this entry (empty = all)."
+          "description": "Optional."
+        },
+        "schedule": {
+          "name": "Schedule",
+          "description": "Name of the schedule."
         },
         "to": {
-          "name": "Number",
-          "description": "Other number than configured (optional)."
+          "name": "Other numbers",
+          "description": "Instead of the configured ones (optional)."
         },
-        "days": {
-          "name": "Days",
-          "description": "How many days ahead."
+        "wait": {
+          "name": "Wait",
+          "description": "Return only when done and respond with the result."
         }
       }
     },
-    "send_homework": {
-      "name": "Send homework",
-      "description": "Sends the homework overview as a message.",
+    "call": {
+      "name": "Call",
+      "description": "Places a WhatsApp call that reads a text (default: homework overview).",
       "fields": {
         "config_entry_id": {
           "name": "Entry",
-          "description": "Only this entry (empty = all)."
+          "description": "Optional."
         },
-        "days": {
-          "name": "Days",
-          "description": "How many days ahead."
+        "to": {
+          "name": "Number",
+          "description": "With country code."
+        },
+        "message": {
+          "name": "Text",
+          "description": "Optional, up to 1000 characters."
+        },
+        "client_id": {
+          "name": "WhatsApp account",
+          "description": "clientId"
+        }
+      }
+    },
+    "send_overview": {
+      "name": "Send overview",
+      "description": "Sends homework, exams and overdue items as a message.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entry",
+          "description": "Optional."
         }
       }
     },
@@ -228,7 +448,7 @@
       "fields": {
         "config_entry_id": {
           "name": "Entry",
-          "description": "Only this entry (empty = all)."
+          "description": "Optional."
         }
       }
     }

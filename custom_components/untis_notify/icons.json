@@ -1,7 +1,8 @@
 {
   "services": {
-    "call_homework": {"service": "mdi:phone-outgoing"},
-    "send_homework": {"service": "mdi:send"},
+    "run": {"service": "mdi:play"},
+    "call": {"service": "mdi:phone-outgoing"},
+    "send_overview": {"service": "mdi:send"},
     "refresh": {"service": "mdi:refresh"}
   }
 }

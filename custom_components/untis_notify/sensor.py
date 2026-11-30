@@ -1,4 +1,4 @@
-"""Sensors: homework overview, next call, last call."""
+"""Sensors: overview of homework/exams, per schedule next run and last result."""
 
 from __future__ import annotations
 
@@ -10,50 +10,75 @@ from . import UntisNotifyConfigEntry
 from .entity import UntisNotifyEntity
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: UntisNotifyConfigEntry, add: AddConfigEntryEntitiesCallback) -> None:
+async def async_setup_entry(hass: HomeAssistant, entry: UntisNotifyConfigEntry,
+                            add: AddConfigEntryEntitiesCallback) -> None:
     manager = entry.runtime_data
-    add([HomeworkSensor(manager, "homework"), NextCallSensor(manager, "next_call"), LastCallSensor(manager, "last_call")])
+    add([HomeworkSensor(manager, "homework"), ExamSensor(manager, "exams")])
+    for schedule in manager.schedules.values():
+        add([NextRunSensor(manager, "next_run", schedule), LastResultSensor(manager, "last_result", schedule)],
+            config_subentry_id=schedule.id)
 
 
 class HomeworkSensor(UntisNotifyEntity, SensorEntity):
     _attr_icon = "mdi:notebook-edit-outline"
 
     @property
-    def native_value(self) -> int:
-        return len(self.manager.homework_upcoming)
+    def native_value(self) -> int | None:
+        return len(self.manager.overview.homework) if self.manager.overview else None
 
     @property
     def extra_state_attributes(self) -> dict:
-        names = self.manager.names
+        o = self.manager.overview
+        if not o:
+            return {}
         return {
-            "speech": self.manager.homework_speech,
-            "message": self.manager.homework_text,
-            "overdue": len(self.manager.homework_overdue),
-            "items": [
-                {"due": h.due.isoformat(), "subject": names.get(h.subject, h.subject), "text": h.text}
-                for h in self.manager.homework_upcoming
-            ],
+            "speech": self.manager.overview_speech,
+            "message": self.manager.overview_message,
+            "overdue": len(o.overdue),
+            "items": [{"due": h.due.isoformat(), "subject": o.name(h.subject), "text": h.text} for h in o.homework],
         }
 
 
-class NextCallSensor(UntisNotifyEntity, SensorEntity):
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_icon = "mdi:phone-clock"
+class ExamSensor(UntisNotifyEntity, SensorEntity):
+    _attr_icon = "mdi:school-outline"
 
     @property
-    def native_value(self):
-        return self.manager.next_call
-
-
-class LastCallSensor(UntisNotifyEntity, SensorEntity):
-    _attr_icon = "mdi:phone-check"
-
-    @property
-    def native_value(self):
-        if not self.manager.last_call:
-            return None
-        return "ok" if self.manager.last_call.get("success") else "fehler"
+    def native_value(self) -> int | None:
+        return len(self.manager.overview.exams) if self.manager.overview else None
 
     @property
     def extra_state_attributes(self) -> dict:
-        return dict(self.manager.last_call)
+        o = self.manager.overview
+        if not o:
+            return {}
+        return {"items": [{"date": e.day.isoformat(), "subject": o.name(e.subject), "text": e.text} for e in o.exams]}
+
+
+class NextRunSensor(UntisNotifyEntity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:calendar-clock"
+
+    @property
+    def native_value(self):
+        return self.schedule.next_run
+
+
+class LastResultSensor(UntisNotifyEntity, SensorEntity):
+    _attr_icon = "mdi:phone-check"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["ok", "error", "unanswered", "skipped", "running"]
+
+    @property
+    def native_value(self):
+        return self.schedule.last_result.get("status") if self.schedule.last_result else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        r = self.schedule.last_result or {}
+        return {
+            "time": r.get("time"),
+            "speech": r.get("speech"),
+            "message_sent": r.get("message_sent"),
+            "error": r.get("error"),
+            "calls": [{k: v for k, v in c.items() if k != "spoken"} for c in r.get("calls", [])],
+        }
