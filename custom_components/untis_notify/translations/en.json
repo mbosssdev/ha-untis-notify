@@ -3,13 +3,50 @@
     "step": {
       "user": {
         "title": "Untis notifications",
-        "description": "Choose the WebUntis sources and how you want to be notified. Everything can be fine-tuned later under “Configure”.",
+        "description": "Everything else can be set up afterwards in the sidebar under **Untis**.",
         "data": {
           "name": "Name (e.g. the child's name)",
+          "login_method": "How do you sign in to Untis?"
+        }
+      },
+      "qr": {
+        "title": "Untis login with QR code",
+        "description": "How to get the QR code: open WebUntis in a browser → your **profile** (top right) → **Sharing** → “Access via Untis Mobile” → **Display**. Scan the QR code with your phone and paste the text (starting with `untis://`) here – **or** type the four values shown below the QR code.",
+        "data": {
+          "qr_code": "Text from the QR code (untis://…)",
+          "server": "Server (e.g. nessa.webuntis.com)",
+          "school": "School (login name)",
+          "user": "User",
+          "key": "Key"
+        }
+      },
+      "school_search": {
+        "title": "Find school",
+        "description": "Name or town of the school, as in WebUntis.",
+        "data": {
+          "query": "Search"
+        }
+      },
+      "school_select": {
+        "title": "Choose school",
+        "data": {
+          "school_index": "School"
+        }
+      },
+      "password": {
+        "title": "Untis login",
+        "description": "Username and password as on webuntis.com (school: {school}).",
+        "data": {
+          "user": "User",
+          "password": "Password"
+        }
+      },
+      "entities": {
+        "title": "Existing Untis integration",
+        "data": {
           "timetable_calendar": "Timetable calendar",
           "homework_entity": "Homework (sensor or calendar)",
-          "exam_calendar": "Exam calendar (optional)",
-          "channel": "Send messages via"
+          "exam_calendar": "Exam calendar (optional)"
         },
         "data_description": {
           "timetable_calendar": "Calendar with the lessons, e.g. from “WebUntis (QR login)” or “Untis”.",
@@ -17,7 +54,20 @@
           "exam_calendar": "e.g. “… exams” of the Untis integration."
         }
       },
+      "reconfigure": {
+        "title": "Change Untis login",
+        "data": {
+          "login_method": "How do you sign in to Untis?"
+        }
+      },
       "channel": {
+        "title": "Message channel",
+        "description": "Where should reminders be sent?",
+        "data": {
+          "channel": "Send messages via"
+        }
+      },
+      "channel_details": {
         "title": "Message channel",
         "description": "Settings for {channel}.",
         "data": {
@@ -44,10 +94,17 @@
     "error": {
       "recipient_required": "Enter at least one phone number for calls.",
       "weekday_required": "Select at least one weekday.",
-      "content_required": "Select some content or enter a custom text."
+      "content_required": "Select some content or enter a custom text.",
+      "invalid_qr": "Not a valid Untis QR code (must start with untis://).",
+      "incomplete_login": "Please fill in all fields.",
+      "invalid_auth": "Login rejected – check the data (maybe create a new QR code).",
+      "cannot_connect": "WebUntis cannot be reached or returns no timetable.",
+      "search_failed": "School search failed – be more specific (e.g. town + school name).",
+      "no_school": "No school found."
     },
     "abort": {
-      "already_configured": "This timetable is already configured."
+      "already_configured": "This timetable is already configured.",
+      "reconfigure_successful": "Untis login saved."
     }
   },
   "options": {
@@ -346,6 +403,13 @@
         "overdue": "Overdue homework",
         "plan": "Timetable (start, end, first lesson)",
         "changes": "Timetable changes (last 24 h)"
+      }
+    },
+    "login_method": {
+      "options": {
+        "qr": "QR code from the Untis app (recommended)",
+        "password": "Find school + username/password",
+        "entities": "Use an existing Untis integration in Home Assistant"
       }
     },
     "plan_day": {

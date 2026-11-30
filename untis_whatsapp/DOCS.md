@@ -14,11 +14,10 @@ Alles in einem Add-on:
 2. Web-UI öffnen und WhatsApp koppeln (QR-Code oder Link-Code). Von diesem Konto kommen die Anrufe.
 3. **Anrufe → Erlaubte Rufnummern → Ausgehend**: jede Nummer eintragen, die angerufen werden darf (mit Ländervorwahl).
 4. Das Add-on installiert die Integration und zeigt einen Hinweis → **Home Assistant neu starten**.
-5. *Einstellungen → Geräte & Dienste → Entdeckt → Untis Benachrichtigungen → Hinzufügen*: Stundenplan-Kalender,
-   Hausübungen und Nachrichten-Kanal wählen, optional gleich den Heimweg-Anruf mit deiner Nummer anlegen.
-6. Weitere Anrufe/Nachrichten: beim Eintrag ⋮ → **Ablauf hinzufügen**.
-
-Die Untis-Anmeldung selbst passiert in einer WebUntis-Integration (z. B. *WebUntis (QR-Login)* oder *Untis*).
+5. *Einstellungen → Geräte & Dienste → Entdeckt → Untis Benachrichtigungen → Hinzufügen*: bei Untis anmelden
+   (QR-Code aus WebUntis → Profil → Freigaben, oder Schule + Benutzer/Passwort), Nachrichten-Kanal wählen,
+   optional gleich den Heimweg-Anruf mit deiner Nummer anlegen.
+6. Alles Weitere in der Seitenleiste **Untis**: Untis-Konto, Benachrichtigungen, Anrufe & Nachrichten (mit Vorschau und „Jetzt ausführen“).
 
 Anleitung mit allen Einstellungen: <https://github.com/mbosssdev/ha-untis-notify#readme>
 

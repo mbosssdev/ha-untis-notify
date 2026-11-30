@@ -4,6 +4,10 @@ DOMAIN = "untis_notify"
 SUBENTRY_SCHEDULE = "schedule"
 
 # ------------------------------------------------------------------ sources
+CONF_SOURCE = "source"
+SOURCE_UNTIS = "untis"  # own WebUntis login (QR code or password)
+SOURCE_ENTITIES = "entities"  # entities of another WebUntis integration
+CONF_UNTIS = "untis"  # login data in entry.data: server, school, user, password, key
 CONF_TIMETABLE = "timetable_calendar"
 CONF_HOMEWORK = "homework_entity"
 CONF_EXAMS = "exam_calendar"
@@ -107,6 +111,7 @@ WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 SCHOOL_DAYS = ["mon", "tue", "wed", "thu", "fri"]
 
 DEFAULTS = {
+    CONF_SOURCE: SOURCE_ENTITIES,
     CONF_CHANNEL: CHANNEL_TELEGRAM,
     CONF_WA_CLIENT: "default",
     CONF_BEFORE_START: True,

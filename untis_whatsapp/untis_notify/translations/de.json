@@ -3,13 +3,50 @@
     "step": {
       "user": {
         "title": "Untis Benachrichtigungen",
-        "description": "Wähle die WebUntis-Quellen und wie du benachrichtigt werden willst. Alles lässt sich später unter „Konfigurieren“ genauer einstellen.",
+        "description": "Alles Weitere stellst du danach bequem in der Seitenleiste unter **Untis** ein.",
         "data": {
           "name": "Name (z. B. Name des Kindes)",
+          "login_method": "Wie meldest du dich bei Untis an?"
+        }
+      },
+      "qr": {
+        "title": "Untis-Login mit QR-Code",
+        "description": "So bekommst du den QR-Code: WebUntis im Browser öffnen → oben rechts dein **Profil** → **Freigaben** → bei „Zugriff über Untis Mobile“ auf **Anzeigen**. Den QR-Code mit dem Handy scannen und den Text (beginnt mit `untis://`) hier einfügen – **oder** die vier Werte darunter (Server, Schule, Benutzer, Schlüssel) abtippen, die unter dem QR-Code stehen.",
+        "data": {
+          "qr_code": "Text aus dem QR-Code (untis://…)",
+          "server": "Server (z. B. nessa.webuntis.com)",
+          "school": "Schule (Login-Name)",
+          "user": "Benutzer",
+          "key": "Schlüssel"
+        }
+      },
+      "school_search": {
+        "title": "Schule suchen",
+        "description": "Name oder Ort der Schule, wie in WebUntis.",
+        "data": {
+          "query": "Suche"
+        }
+      },
+      "school_select": {
+        "title": "Schule wählen",
+        "data": {
+          "school_index": "Schule"
+        }
+      },
+      "password": {
+        "title": "Untis-Login",
+        "description": "Benutzername und Passwort wie auf webuntis.com (Schule: {school}).",
+        "data": {
+          "user": "Benutzer",
+          "password": "Passwort"
+        }
+      },
+      "entities": {
+        "title": "Vorhandene Untis-Integration",
+        "data": {
           "timetable_calendar": "Stundenplan-Kalender",
           "homework_entity": "Hausübungen (Sensor oder Kalender)",
-          "exam_calendar": "Prüfungs-Kalender (optional)",
-          "channel": "Nachrichten schicken über"
+          "exam_calendar": "Prüfungs-Kalender (optional)"
         },
         "data_description": {
           "timetable_calendar": "Kalender mit den Stunden, z. B. von „WebUntis (QR-Login)“ oder „Untis“.",
@@ -17,7 +54,20 @@
           "exam_calendar": "z. B. „… Prüfungen“ der Untis-Integration."
         }
       },
+      "reconfigure": {
+        "title": "Untis-Login ändern",
+        "data": {
+          "login_method": "Wie meldest du dich bei Untis an?"
+        }
+      },
       "channel": {
+        "title": "Nachrichten-Kanal",
+        "description": "Wohin sollen Erinnerungen geschickt werden?",
+        "data": {
+          "channel": "Nachrichten schicken über"
+        }
+      },
+      "channel_details": {
         "title": "Nachrichten-Kanal",
         "description": "Einstellungen für {channel}.",
         "data": {
@@ -44,10 +94,17 @@
     "error": {
       "recipient_required": "Für Anrufe mindestens eine Telefonnummer angeben.",
       "weekday_required": "Mindestens einen Wochentag wählen.",
-      "content_required": "Mindestens einen Inhalt wählen oder einen eigenen Text eingeben."
+      "content_required": "Mindestens einen Inhalt wählen oder einen eigenen Text eingeben.",
+      "invalid_qr": "Das ist kein gültiger Untis-QR-Code (muss mit untis:// beginnen).",
+      "incomplete_login": "Bitte alle Felder ausfüllen.",
+      "invalid_auth": "Anmeldung abgelehnt – Daten prüfen (QR-Code evtl. neu erzeugen).",
+      "cannot_connect": "WebUntis ist nicht erreichbar oder liefert keinen Stundenplan.",
+      "search_failed": "Schulsuche fehlgeschlagen – genauer suchen (z. B. Ort + Schulname).",
+      "no_school": "Keine Schule gefunden."
     },
     "abort": {
-      "already_configured": "Dieser Stundenplan ist schon eingerichtet."
+      "already_configured": "Dieser Stundenplan ist schon eingerichtet.",
+      "reconfigure_successful": "Untis-Login gespeichert."
     }
   },
   "options": {
@@ -346,6 +403,13 @@
         "overdue": "Überfällige Hausübungen",
         "plan": "Stundenplan (Beginn, Ende, erste Stunde)",
         "changes": "Stundenplanänderungen (letzte 24 h)"
+      }
+    },
+    "login_method": {
+      "options": {
+        "qr": "QR-Code aus der Untis-App (empfohlen)",
+        "password": "Schule suchen + Benutzer/Passwort",
+        "entities": "Vorhandene Untis-Integration in Home Assistant verwenden"
       }
     },
     "plan_day": {

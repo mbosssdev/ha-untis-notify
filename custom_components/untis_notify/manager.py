@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import aiohttp
 from datetime import date, datetime, time, timedelta
 import html
 import logging
@@ -12,6 +13,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, TemplateError
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_point_in_time, async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -20,6 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from . import texts
 from .addon import AddonApi, AddonError, async_find_addon
+from .untis_api import UntisClient, UntisError, UntisLogin
 from .const import (
     CALL_END_EVENT,
     CALL_END_TIMEOUT,
@@ -44,6 +47,9 @@ from .const import (
     CONF_IGNORE_SUBJECTS,
     CONF_NOTIFY_TARGET,
     CONF_ONLY_FIRST,
+    CONF_SOURCE,
+    CONF_UNTIS,
+    SOURCE_UNTIS,
     CONF_ONLY_LAST,
     CONF_ONLY_ROOM_CHANGE,
     CONF_REMINDER_DAYS,
@@ -137,6 +143,13 @@ class UntisNotifyManager:
         self._quiet_timer: CALLBACK_TYPE | None = None
         self._call_lock = asyncio.Lock()
         self.addon: AddonApi | None = None
+        self.untis: UntisClient | None = None
+        if self.conf.get(CONF_SOURCE) == SOURCE_UNTIS and entry.data.get(CONF_UNTIS):
+            http = async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar())
+            self.untis = UntisClient(http, UntisLogin.from_dict(entry.data[CONF_UNTIS]))
+        self._cache: dict[str, tuple[datetime, Any]] = {}
+        self.status: dict[str, Any] = {"source": self.conf.get(CONF_SOURCE), "ok": None, "error": None,
+                                       "last_refresh": None, "account": None, "lessons": 0}
         self.schedules: dict[str, Any] = {}  # subentry_id -> Schedule
 
         self.lessons: list[texts.Lesson] = []
@@ -195,7 +208,9 @@ class UntisNotifyManager:
             _LOGGER.warning("Stundenplan konnte nicht gelesen werden: %s", err)
             lessons = None
 
+        self.status.update(last_refresh=now.isoformat())
         if lessons is not None:
+            self.status["lessons"] = len(lessons)
             self.lessons = lessons
             self.names.update(texts.subject_names(lessons))
             await self._async_check_changes(now, lessons)
@@ -218,11 +233,22 @@ class UntisNotifyManager:
         return (response or {}).get(entity_id, {}).get("events", [])
 
     async def _async_fetch_lessons(self, start: datetime, end: datetime) -> list[texts.Lesson] | None:
-        entity_id = self.conf[CONF_TIMETABLE]
-        state = self.hass.states.get(entity_id)
-        if state is None or state.state == "unavailable":
-            return None
-        events = await self._async_get_events(entity_id, start, end)
+        if self.untis:
+            try:
+                events = await self.untis.async_timetable(start.date(), end.date(), dt_util.get_default_time_zone())
+            except UntisError as err:
+                self.status.update(ok=False, error=str(err))
+                _LOGGER.warning("WebUntis: %s", err)
+                return None
+            self.status.update(ok=True, error=None, account=self.untis.display_name)
+        else:
+            entity_id = self.conf.get(CONF_TIMETABLE)
+            state = self.hass.states.get(entity_id) if entity_id else None
+            if state is None or state.state == "unavailable":
+                self.status.update(ok=False, error=f"{entity_id or 'Stundenplan-Kalender'} nicht verfügbar")
+                return None
+            events = await self._async_get_events(entity_id, start, end)
+            self.status.update(ok=True, error=None)
         parsed = (texts.lesson_from_event(e, dt_util.parse_datetime) for e in events)
         return sorted((l for l in parsed if l is not None), key=lambda l: (l.start, l.short))
 
@@ -371,7 +397,25 @@ class UntisNotifyManager:
 
     # ================================================================ homework / exams
 
+    async def _async_cached(self, key: str, loader, ttl: int = 300):
+        """Avoid asking WebUntis several times per minute (every schedule builds its own content)."""
+        now = dt_util.utcnow()
+        if (hit := self._cache.get(key)) and (now - hit[0]).total_seconds() < ttl:
+            return hit[1]
+        value = await loader()
+        self._cache[key] = (now, value)
+        return value
+
     async def _async_load_homework(self) -> list[texts.Homework]:
+        if self.untis:
+            today = dt_util.now().date()
+            try:
+                items = await self._async_cached("homework", lambda: self.untis.async_homework(
+                    today - timedelta(days=30), today + timedelta(days=30)))
+            except UntisError as err:
+                _LOGGER.warning("WebUntis-Hausübungen: %s", err)
+                return []
+            return texts.homework_from_sensor(items, dt_util.parse_date)
         entity_id = self.conf.get(CONF_HOMEWORK)
         if not entity_id or self.hass.states.get(entity_id) is None:
             return []
@@ -387,6 +431,15 @@ class UntisNotifyManager:
         return texts.homework_from_sensor(state.attributes.get("homeworks", []), dt_util.parse_date)
 
     async def _async_load_exams(self, days: int) -> list[texts.Exam]:
+        if self.untis:
+            today = dt_util.now().date()
+            try:
+                events = await self._async_cached("exams", lambda: self.untis.async_exams(
+                    today, today + timedelta(days=60)), ttl=1800)
+            except UntisError as err:
+                _LOGGER.debug("WebUntis-Prüfungen: %s", err)
+                return []
+            return texts.exams_from_calendar(events, dt_util.parse_date, dt_util.parse_datetime)
         entity_id = self.conf.get(CONF_EXAMS)
         if not entity_id or self.hass.states.get(entity_id) is None:
             return []

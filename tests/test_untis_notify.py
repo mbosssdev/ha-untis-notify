@@ -216,10 +216,12 @@ def _sched(entry):
 
 async def test_config_flow_creates_entry_and_first_schedule(hass: HomeAssistant, env):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"name": "Max", "login_method": "entities"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {
-        "name": "Max", "timetable_calendar": "calendar.stundenplan", "homework_entity": "sensor.hausaufgaben",
-        "channel": "telegram"})
+        "timetable_calendar": "calendar.stundenplan", "homework_entity": "sensor.hausaufgaben"})
     assert result["step_id"] == "channel"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"channel": "telegram"})
+    assert result["step_id"] == "channel_details"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "first_call"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"phone": "+436641234567",

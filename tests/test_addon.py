@@ -94,7 +94,12 @@ async def test_hassio_discovery_flow(hass: HomeAssistant, env):  # noqa: F811
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "user"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {
-        "name": "Max", "timetable_calendar": "calendar.stundenplan", "channel": "none"})
+        "name": "Max", "login_method": "entities"})
+    assert result["step_id"] == "entities"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {
+        "timetable_calendar": "calendar.stundenplan"})
+    assert result["step_id"] == "channel"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"channel": "none"})
     assert result["step_id"] == "first_call"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"offset_minutes": 10})
     assert result["type"] is FlowResultType.CREATE_ENTRY

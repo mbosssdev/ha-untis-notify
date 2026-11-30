@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
+
+import aiohttp
 
 import voluptuous as vol
 
@@ -12,12 +15,14 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     ConfigSubentryData,
     ConfigSubentryFlow,
+    SOURCE_RECONFIGURE,
     OptionsFlow,
     SubentryFlowResult,
 )
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector as sel
+from homeassistant.helpers.aiohttp_client import async_create_clientsession, async_get_clientsession
 
 from .const import (
     ACTION_BOTH,
@@ -64,6 +69,10 @@ from .const import (
     CONF_ONLY_FIRST,
     CONF_ONLY_LAST,
     CONF_ONLY_ROOM_CHANGE,
+    CONF_SOURCE,
+    CONF_UNTIS,
+    SOURCE_ENTITIES,
+    SOURCE_UNTIS,
     CONF_PLAN_DAY,
     CONF_RECIPIENTS,
     CONF_REMINDER_DAYS,
@@ -97,6 +106,7 @@ from .const import (
     TRIGGERS,
     WEEKDAYS,
 )
+from .untis_api import UntisAuthError, UntisClient, UntisError, UntisLogin, async_search_schools, parse_qr
 
 INT_KEYS = (CONF_BEFORE_START_MIN, CONF_BEFORE_END_MIN, CONF_CHANGES_DAYS, CONF_OFFSET, CONF_LESSON_NO,
             CONF_HOMEWORK_DAYS, CONF_EXAM_DAYS, CONF_MAX_LEN, CONF_RETRIES, CONF_RETRY_MIN)
@@ -179,13 +189,166 @@ def _keys(schema: vol.Schema) -> list[str]:
 # ---------------------------------------------------------------- main entry schemas
 
 
-def schema_sources(v: dict) -> vol.Schema:
+def schema_entities(v: dict) -> vol.Schema:
+    """Data from another WebUntis integration."""
     return vol.Schema({
         _field(CONF_TIMETABLE, v, True): sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar")),
         _field(CONF_HOMEWORK, v): sel.EntitySelector(sel.EntitySelectorConfig(domain=["sensor", "calendar"])),
         _field(CONF_EXAMS, v): sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar")),
-        _field(CONF_CHANNEL, v, True): _select(CHANNELS, "channel"),
     })
+
+
+def schema_channel_choice(v: dict) -> vol.Schema:
+    return vol.Schema({_field(CONF_CHANNEL, v, True): _select(CHANNELS, "channel")})
+
+
+def schema_sources(v: dict) -> vol.Schema:
+    """Options: channel (+ entities when the data comes from another integration)."""
+    schema = schema_channel_choice(v)
+    if v.get(CONF_SOURCE) != SOURCE_UNTIS:
+        schema = schema_entities(v).extend(schema.schema)
+    return schema
+
+
+LOGIN_METHODS = ["qr", "password", "entities"]
+
+
+def schema_login_method(v: dict, with_name: bool) -> vol.Schema:
+    fields: dict = {}
+    if with_name:
+        fields[vol.Required(CONF_NAME, default=v.get(CONF_NAME, "Stundenplan"))] = TEXT
+    fields[vol.Required("login_method", default=v.get("login_method", "qr"))] = _select(LOGIN_METHODS, "login_method")
+    return vol.Schema(fields)
+
+
+def schema_qr(v: dict) -> vol.Schema:
+    return vol.Schema({
+        vol.Optional("qr_code"): TEXT,
+        vol.Optional("server", description={"suggested_value": v.get("server")}): TEXT,
+        vol.Optional("school", description={"suggested_value": v.get("school")}): TEXT,
+        vol.Optional("user", description={"suggested_value": v.get("user")}): TEXT,
+        vol.Optional("key"): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD)),
+    })
+
+
+def schema_password(v: dict) -> vol.Schema:
+    return vol.Schema({
+        vol.Required("user", default=v.get("user", "")): TEXT,
+        vol.Required("password"): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.PASSWORD)),
+    })
+
+
+async def async_test_login(hass, data: dict[str, Any]) -> tuple[UntisLogin, dict[str, Any]]:
+    """Validate login data. Raises ValueError(<error key>)."""
+    login = UntisLogin.from_dict(data)
+    if not (login.server and login.school and login.user and (login.password or login.key)):
+        raise ValueError("incomplete_login")
+    client = UntisClient(async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar()), login)
+    try:
+        summary = await client.async_login()
+        await client.async_timetable(date.today(), date.today() + timedelta(days=7), None)
+    except UntisAuthError as err:
+        raise ValueError("invalid_auth") from err
+    except UntisError as err:
+        raise ValueError("cannot_connect") from err
+    return login, summary
+
+
+def login_from_qr_form(user_input: dict) -> dict[str, str]:
+    """QR link pasted, or the four values typed in. Raises ValueError(<error key>)."""
+    if code := str(user_input.get("qr_code") or "").strip():
+        try:
+            return parse_qr(code).as_dict()
+        except ValueError as err:
+            raise ValueError("invalid_qr") from err
+    data = {k: str(user_input.get(k) or "").strip() for k in ("server", "school", "user", "key")}
+    if not all(data.values()):
+        raise ValueError("incomplete_login")
+    return {**data, "password": ""}
+
+
+class _LoginSteps:
+    """Login steps shared by the config flow and the reconfigure flow."""
+
+    _data: dict[str, Any]
+    _login: dict[str, Any]
+    _schools: list[dict[str, str]]
+
+    async def _after_login(self) -> ConfigFlowResult:  # pragma: no cover - overridden
+        raise NotImplementedError
+
+    async def _route_method(self, method: str) -> ConfigFlowResult:
+        if method == "qr":
+            return await self.async_step_qr()
+        if method == "password":
+            return await self.async_step_school_search()
+        return await self.async_step_entities()
+
+    async def async_step_qr(self, user_input: dict | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                data = login_from_qr_form(user_input)
+                login, summary = await async_test_login(self.hass, data)  # type: ignore[attr-defined]
+            except ValueError as err:
+                errors["base"] = str(err)
+            else:
+                self._login = {**login.as_dict(), "name": summary.get("name")}
+                self._data[CONF_SOURCE] = SOURCE_UNTIS
+                return await self._after_login()
+        return self.async_show_form(step_id="qr", data_schema=schema_qr(self._login), errors=errors)  # type: ignore[attr-defined]
+
+    async def async_step_school_search(self, user_input: dict | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                self._schools = await async_search_schools(
+                    async_get_clientsession(self.hass), user_input["query"])  # type: ignore[attr-defined]
+            except UntisError:
+                errors["base"] = "search_failed"
+            else:
+                if not self._schools:
+                    errors["base"] = "no_school"
+                else:
+                    return await self.async_step_school_select()
+        return self.async_show_form(step_id="school_search", errors=errors,  # type: ignore[attr-defined]
+                                    data_schema=vol.Schema({vol.Required("query"): TEXT}))
+
+    async def async_step_school_select(self, user_input: dict | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            school = self._schools[int(user_input["school_index"])]
+            self._login.update(server=school["server"], school=school["school"])
+            return await self.async_step_password()
+        options = [sel.SelectOptionDict(value=str(i), label=f"{s['name']} – {s['address']}".strip(" –"))
+                   for i, s in enumerate(self._schools[:50])]
+        return self.async_show_form(step_id="school_select", data_schema=vol.Schema({  # type: ignore[attr-defined]
+            vol.Required("school_index", default="0"): sel.SelectSelector(sel.SelectSelectorConfig(
+                options=options, mode=sel.SelectSelectorMode.LIST))}))
+
+    async def async_step_password(self, user_input: dict | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {**self._login, "user": user_input["user"], "password": user_input["password"], "key": ""}
+            try:
+                login, summary = await async_test_login(self.hass, data)  # type: ignore[attr-defined]
+            except ValueError as err:
+                errors["base"] = str(err)
+                self._login["user"] = user_input["user"]
+            else:
+                self._login = {**login.as_dict(), "name": summary.get("name")}
+                self._data[CONF_SOURCE] = SOURCE_UNTIS
+                return await self._after_login()
+        return self.async_show_form(step_id="password", data_schema=schema_password(self._login),  # type: ignore[attr-defined]
+                                    errors=errors, description_placeholders={"school": self._login.get("school", "")})
+
+    async def async_step_entities(self, user_input: dict | None = None) -> ConfigFlowResult:
+        schema = schema_entities(self._data)
+        if user_input is not None:
+            self._data = _merge(self._data, user_input, _keys(schema))
+            self._data[CONF_SOURCE] = SOURCE_ENTITIES
+            self._login = {}
+            return await self._after_login()
+        return self.async_show_form(step_id="entities", data_schema=schema)  # type: ignore[attr-defined]
 
 
 def schema_channel(channel: str, v: dict) -> vol.Schema:
@@ -297,11 +460,13 @@ def validate_schedule(data: dict) -> dict[str, str]:
 # ---------------------------------------------------------------- flows
 
 
-class UntisNotifyConfigFlow(ConfigFlow, domain=DOMAIN):
+class UntisNotifyConfigFlow(_LoginSteps, ConfigFlow, domain=DOMAIN):
     VERSION = 2
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {**DEFAULTS}
+        self._login: dict[str, Any] = {}
+        self._schools: list[dict[str, str]] = []
         self._title = "Stundenplan"
 
     @classmethod
@@ -315,7 +480,7 @@ class UntisNotifyConfigFlow(ConfigFlow, domain=DOMAIN):
         return UntisNotifyOptionsFlow()
 
     async def async_step_hassio(self, discovery_info: Any) -> ConfigFlowResult:
-        """The WhatsApp (TTS Calls) add-on announced itself. Offer the setup once."""
+        """The WhatsApp add-on announced itself. Offer the setup once."""
         if self._async_current_entries(include_ignore=True):
             return self.async_abort(reason="already_configured")
         await self.async_set_unique_id("addon_discovery")
@@ -330,23 +495,33 @@ class UntisNotifyConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            await self.async_set_unique_id(user_input[CONF_TIMETABLE])
-            self._abort_if_unique_id_configured()
-            self._title = user_input.pop(CONF_NAME)
-            self._data = _merge(self._data, user_input, _keys(schema_sources({})))
-            if self._data[CONF_CHANNEL] == CHANNEL_NONE:
-                return await self.async_step_first_call()
-            return await self.async_step_channel()
-        schema = vol.Schema({vol.Required(CONF_NAME, default="Stundenplan"): TEXT}).extend(
-            schema_sources(self._data).schema)
-        return self.async_show_form(step_id="user", data_schema=schema)
+            self._title = user_input[CONF_NAME]
+            return await self._route_method(user_input["login_method"])
+        return self.async_show_form(step_id="user", data_schema=schema_login_method({}, True))
+
+    async def _after_login_new(self) -> ConfigFlowResult:
+        if self._data.get(CONF_SOURCE) == SOURCE_UNTIS:
+            unique = f"{self._login['server']}|{self._login['school']}|{self._login['user']}".lower()
+        else:
+            unique = self._data[CONF_TIMETABLE]
+        await self.async_set_unique_id(unique, raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+        return await self.async_step_channel()
 
     async def async_step_channel(self, user_input: dict | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self._data[CONF_CHANNEL] = user_input[CONF_CHANNEL]
+            if self._data[CONF_CHANNEL] == CHANNEL_NONE:
+                return await self.async_step_first_call()
+            return await self.async_step_channel_details()
+        return self.async_show_form(step_id="channel", data_schema=schema_channel_choice(self._data))
+
+    async def async_step_channel_details(self, user_input: dict | None = None) -> ConfigFlowResult:
         schema = schema_channel(self._data[CONF_CHANNEL], self._data)
         if user_input is not None:
             self._data = _merge(self._data, user_input, _keys(schema))
             return await self.async_step_first_call()
-        return self.async_show_form(step_id="channel", data_schema=schema,
+        return self.async_show_form(step_id="channel_details", data_schema=schema,
                                     description_placeholders={"channel": self._data[CONF_CHANNEL]})
 
     async def async_step_first_call(self, user_input: dict | None = None) -> ConfigFlowResult:
@@ -358,15 +533,41 @@ class UntisNotifyConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_OFFSET: int(user_input.get(CONF_OFFSET, 10))}
                 subentries.append(ConfigSubentryData(data=data, subentry_type=SUBENTRY_SCHEDULE,
                                                      title="Hausübungen am Heimweg", unique_id=None))
-            return self.async_create_entry(title=self._title, data={}, options=self._data, subentries=subentries)
+            data = {CONF_UNTIS: {k: v for k, v in self._login.items() if k != "name"}} if self._login else {}
+            return self.async_create_entry(title=self._title, data=data, options=self._data, subentries=subentries)
         return self.async_show_form(step_id="first_call", data_schema=vol.Schema({
             vol.Optional("phone"): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.TEL)),
             vol.Required(CONF_OFFSET, default=10): _num(-120, 600, "min"),
         }))
 
+    # ---------------------------------------------------------------- change the login later
+
+    async def async_step_reconfigure(self, user_input: dict | None = None) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        self._data = {**DEFAULTS, **entry.options}
+        self._login = dict(entry.data.get(CONF_UNTIS) or {})
+        if user_input is not None:
+            return await self._route_method(user_input["login_method"])
+        current = "entities" if self._data.get(CONF_SOURCE) != SOURCE_UNTIS else ("qr" if self._login.get("key") else "password")
+        return self.async_show_form(step_id="reconfigure", data_schema=schema_login_method({"login_method": current}, False))
+
+    async def _after_login_reconfigure(self) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        data = {**entry.data}
+        if self._login:
+            data[CONF_UNTIS] = {k: v for k, v in self._login.items() if k != "name"}
+        else:
+            data.pop(CONF_UNTIS, None)
+        return self.async_update_reload_and_abort(entry, data=data, options=self._data)
+
+    async def _after_login(self) -> ConfigFlowResult:
+        if self.source == SOURCE_RECONFIGURE:
+            return await self._after_login_reconfigure()
+        return await self._after_login_new()
+
 
 class UntisNotifyOptionsFlow(OptionsFlow):
-    """Menu with the main settings. Schedules are edited as subentries (⋮ on the entry)."""
+    """Menu with the main settings. Schedules are edited as subentries (⋮ on the entry) or in the side panel."""
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
@@ -374,6 +575,7 @@ class UntisNotifyOptionsFlow(OptionsFlow):
     def _load(self) -> None:
         if not self._data:
             self._data = {**DEFAULTS, **self.config_entry.data, **self.config_entry.options}
+            self._data.pop(CONF_UNTIS, None)
 
     async def async_step_init(self, user_input: dict | None = None) -> ConfigFlowResult:
         self._load()

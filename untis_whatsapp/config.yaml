@@ -1,5 +1,5 @@
 name: Untis Benachrichtigungen + WhatsApp
-version: 0.3.0
+version: 0.4.0
 slug: untis_whatsapp
 description: WebUntis-Erinnerungen und WhatsApp-Anrufe, die Hausübungen vorlesen – alles in einem (WhatsApp-Anrufe mit jeder TTS-Engine inklusive)
 url: https://github.com/mbosssdev/ha-untis-notify

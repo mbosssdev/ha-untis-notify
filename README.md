@@ -3,7 +3,8 @@
 Erinnerungen zum WebUntis-Stundenplan per **Telegram, WhatsApp oder Handy-App** – und **WhatsApp-Anrufe,
 die Hausübungen, Prüfungen und den Stundenplan vorlesen**, z. B. am Heimweg nach der Schule.
 
-Alles wird in der Oberfläche eingerichtet, ohne YAML und ohne Automationen – und fast alles lässt sich anpassen.
+Alles wird in einer eigenen **Seitenleiste „Untis“** eingerichtet – Untis-Login (QR-Code oder Passwort), Kanal, Erinnerungen und
+alle Anrufe/Nachrichten, mit Vorschau, was vorgelesen wird. Ohne YAML, ohne Automationen, ohne zusätzliche WebUntis-Integration.
 
 ## Überblick
 
@@ -53,27 +54,38 @@ oder nur Telegram/Notify willst:
 
 Nicht beides gleichzeitig verwenden – sonst gibt es zwei Kopien. (Das Add-on überschreibt nie eine neuere HACS-Version.)
 
+## Einrichten
+
+1. Nach dem Neustart: *Einstellungen → Geräte & Dienste* → bei **Entdeckt** *Untis Benachrichtigungen* → *Hinzufügen*
+   (oder *Integration hinzufügen → Untis Benachrichtigungen*).
+2. **Bei Untis anmelden** – eine von drei Möglichkeiten:
+   - **QR-Code (empfohlen):** WebUntis im Browser → oben rechts **Profil** → **Freigaben** → „Zugriff über Untis Mobile“ → **Anzeigen**.
+     Den QR-Code mit dem Handy scannen und den Text (`untis://…`) einfügen – oder die vier Werte darunter abtippen.
+   - **Schule suchen + Benutzer/Passwort** wie auf webuntis.com.
+   - **Vorhandene Untis-Integration** (z. B. *WebUntis (QR-Login)* oder *Untis*) weiterverwenden.
+3. Nachrichten-Kanal wählen und optional gleich die Nummer für den Heimweg-Anruf eingeben.
+4. Alles Weitere in der Seitenleiste unter **Untis**.
+
 ## Wo gebe ich was ein?
+
+Alles in der Seitenleiste **Untis**:
 
 | Was | Wo |
 |---|---|
-| **Untis-Anmeldung** | In der WebUntis-Integration, z. B. [WebUntis (QR-Login)](https://github.com/NiklasM-foss/ha-webuntis-qr) (QR-Code aus der Untis-App → *Profil → Freigaben*) oder [Untis](https://github.com/JonasJoKuJonas/homeassistant-WebUntis) (Schule, Benutzer, Passwort). Untis Benachrichtigungen liest deren **Stundenplan-Kalender** und **Hausübungs-Sensor**. |
-| **Nummer, die angerufen wird** | Beim jeweiligen Ablauf (*Untis Benachrichtigungen → ⋮ → Ablauf hinzufügen/bearbeiten*) im Feld **Nummern**, mit Ländervorwahl, z. B. `+43 664 1234567`. |
-| **…und freigeben** | Im Add-on-Web-UI unter **Anrufe → Erlaubte Rufnummern → Ausgehend** – nicht freigegebene Nummern werden nie angerufen. |
-| **Nummer/Chat für Nachrichten** | *Untis Benachrichtigungen → Konfigurieren → Quellen & Kanal*: Kanal **WhatsApp** → Feld **Empfänger** (Nummer oder Gruppe); bei **Telegram** Bot und Chat-ID; bei **Notify** z. B. `notify.mobile_app_handy`. |
+| **Untis-Login** | Tab **Untis-Konto** – QR-Code, Benutzer/Passwort oder vorhandene Integration; „Testen“ prüft die Anmeldung. |
+| **Nummer, die angerufen wird** | Tab **Anrufe & Nachrichten** → Ablauf bearbeiten → **Nummern** (mit Ländervorwahl, z. B. `+43 664 1234567`). |
+| **…und freigeben** | Im WhatsApp-Add-on (Seitenleiste *Untis WhatsApp*) unter **Anrufe → Erlaubte Rufnummern → Ausgehend** – nicht freigegebene Nummern werden nie angerufen. |
+| **Wohin Nachrichten gehen** | Tab **Benachrichtigungen** → Kanal: WhatsApp (Nummer/Gruppe), Telegram (Bot, Chat-ID) oder Notify; „Testnachricht senden“. |
+| **Erinnerungen, Änderungen** | Tab **Benachrichtigungen**. |
 | **Von welcher Nummer angerufen wird** | Das im Add-on gekoppelte WhatsApp-Konto. |
 
-### Was sonst gebraucht wird
-
-- Eine WebUntis-Integration mit **Stundenplan-Kalender** (siehe oben).
-- Für Hausübungen: der Sensor *Hausübungsliste* der Untis-Integration (Attribut `homeworks`) **oder** ein Hausübungs-Kalender.
-- Für Prüfungen (optional): ein Prüfungs-Kalender, z. B. *… Prüfungen* der Untis-Integration.
+Die Zugangsdaten werden – wie bei jeder Integration – nur in Home Assistant gespeichert.
 
 ## Einstellungen
 
-### Hauptmenü (Eintrag → *Konfigurieren*)
+### Benachrichtigungen (Seitenleiste *Untis* oder Eintrag → *Konfigurieren*)
 
-**Quellen & Kanal** – Stundenplan-, Hausübungs- und Prüfungsquelle; Nachrichten über Telegram (Bot und Chat-IDs wählbar),
+**Kanal** – Nachrichten über Telegram (Bot und Chat-IDs wählbar),
 WhatsApp (Nummer oder Gruppe), Notify oder gar nicht.
 
 **Erinnerungen an Stunden**
@@ -92,7 +104,7 @@ WhatsApp (Nummer oder Gruppe), Notify oder gar nicht.
 **Stundenplan-Änderungen** – an/aus, wie viele Tage im Voraus beobachtet werden, Ruhezeit
 (Änderungen werden gesammelt und am Ende der Ruhezeit geschickt).
 
-### Abläufe (Eintrag → ⋮ → *Ablauf hinzufügen*)
+### Anrufe & Nachrichten (Seitenleiste *Untis* oder Eintrag → ⋮ → *Ablauf hinzufügen*)
 
 Ein Ablauf ist ein Anruf und/oder eine Nachricht. Es gibt beliebig viele, jeder mit eigenem Gerät,
 einem **Aktiv**-Schalter (z. B. in den Ferien aus), einem **Jetzt ausführen**-Button und den Sensoren
