@@ -76,6 +76,25 @@ function voiceRoutes(controller, { allowlistWritable = false } = {}) {
     try { userJid(req.body.to); } catch { res.status(400).json({error:{code:"invalid_request",message:"Provide one WhatsApp user JID."}}); return; }
     void controller.dial(req.body.to, { message:req.body.message }).then(result => res.json(result)).catch(next);
   });
+  router.post("/group", (req, res, next) => {
+    const body = req.body;
+    const keys = ["clientId", "subject", "members", "description", "announce"];
+    if (!body || Array.isArray(body) || Object.keys(body).some(key => !keys.includes(key)) ||
+      typeof body.subject !== "string" || !body.subject.trim() || body.subject.length > 100 ||
+      !Array.isArray(body.members) || !body.members.length || body.members.length > 20 ||
+      (body.description !== undefined && (typeof body.description !== "string" || body.description.length > 500)) ||
+      (body.announce !== undefined && typeof body.announce !== "boolean")) {
+      res.status(400).json({ error:{ code:"invalid_request", message:"Ungültige Gruppen-Anfrage." } }); return;
+    }
+    if (body.clientId !== undefined && body.clientId !== controller.options.clientId) {
+      res.status(400).json({ error:{ code:"client_not_found", message:"Select the account configured for voice calls." } }); return;
+    }
+    try { body.members.forEach(member => userJid(member)); } catch {
+      res.status(400).json({ error:{ code:"invalid_request", message:"Mitglieder als WhatsApp-JID angeben." } }); return;
+    }
+    void controller.createGroup({ subject:body.subject.trim(), members:[...new Set(body.members)],
+      description:body.description || "", announce:body.announce !== false }).then(result => res.json(result)).catch(next);
+  });
   router.post("/hangup", (req, res, next) => {
     if (!req.body || Array.isArray(req.body) || Object.keys(req.body).some(key => key !== "clientId")) {
       res.status(400).json({ error:{ code:"invalid_request", message:"Provide only the calling account." } }); return;
@@ -88,6 +107,11 @@ function voiceRoutes(controller, { allowlistWritable = false } = {}) {
   router.use((error, _req, res, _next) => {
     if (error?.code === "recipient_not_allowed") {
       res.status(403).json({ error:{ code:"recipient_not_allowed", message:"Diese Nummer steht nicht auf der Liste der erlaubten ausgehenden Rufnummern." } }); return;
+    }
+    if (_req.path === "/group") {
+      const code = typeof error?.code === "string" ? error.code : "group_failed";
+      res.status(Number.isInteger(error?.status) && error.status >= 400 ? error.status : 502)
+        .json({ error:{ code, message:`Gruppe konnte nicht erstellt werden: ${error?.message || "unbekannter Fehler"}` } }); return;
     }
     const status = error?.type === "entity.parse.failed" || error instanceof TypeError ? 400 : [409, 503].includes(error?.status) ? error.status : 503;
     res.status(status).json({ error:{ code:"voice_unavailable", message:"The voice request could not complete. Check connection and voice settings." } });

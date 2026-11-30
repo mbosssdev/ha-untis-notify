@@ -57,6 +57,11 @@ class AddonApi:
         if data.get("status") != "calling":
             raise AddonError("Das Add-on hat den Anruf nicht gestartet.")
 
+    async def async_create_group(self, client_id: str, subject: str, members: list[str], description: str = "",
+                                 announce: bool = True) -> dict[str, Any]:
+        return await self._post("voice/group", {"clientId": client_id, "subject": subject, "members": members,
+                                                "description": description, "announce": announce})
+
     async def async_send_text(self, client_id: str, to: str, text: str) -> None:
         await self._post("sendMessage", {"clientId": client_id, "to": to, "body": {"text": text}})
 

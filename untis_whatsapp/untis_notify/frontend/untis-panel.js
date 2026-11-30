@@ -23,6 +23,10 @@ const ERRORS = {
   recipient_required: "Für Anrufe mindestens eine Telefonnummer angeben.",
   weekday_required: "Mindestens einen Wochentag wählen.",
   content_required: "Mindestens einen Inhalt wählen oder einen eigenen Text eingeben.",
+  addon_missing: "Das WhatsApp-Add-on wurde nicht gefunden – Gruppen gehen nur mit dem Add-on „Untis Benachrichtigungen + WhatsApp“.",
+  invalid_number: "Bitte gültige Nummern mit Ländervorwahl angeben, z. B. +43 664 1234567.",
+  recipient_not_allowed: "Diese Nummer zuerst im WhatsApp-Add-on unter „Anrufe → Erlaubte Rufnummern → Ausgehend“ freigeben.",
+  not_connected: "WhatsApp ist im Add-on gerade nicht verbunden.",
 };
 const STATUS = { ok: "✅ OK", error: "❌ Fehler", unanswered: "📵 Nicht abgehoben", skipped: "⏭️ Übersprungen", running: "⏳ Läuft" };
 
@@ -297,8 +301,21 @@ class UntisNotifyPanel extends HTMLElement {
         <label>Chat-ID(s) (optional, mit Komma) <input name="telegram_chat_id" value="${esc(o.telegram_chat_id || "")}"></label>
       </div>
       <div class="sub ${o.channel === "whatsapp" ? "" : "hide"}">
+        ${String(o.whatsapp_to || "").endsWith("@g.us") ? `<div class="msg">👥 Nachrichten gehen in die Gruppe <b>${esc(o.whatsapp_group_name || o.whatsapp_to)}</b>.</div>` : ""}
         <label>WhatsApp-Empfänger (Nummer mit Ländervorwahl oder Gruppen-ID) <input name="whatsapp_to" value="${esc(o.whatsapp_to || "")}" placeholder="+43 664 1234567"></label>
         <label>WhatsApp-Konto <input name="whatsapp_client" value="${esc(o.whatsapp_client || "default")}"></label>
+        <div class="group">
+          <h3>👥 Eigene WhatsApp-Gruppe</h3>
+          <p class="muted">Damit Untis-Nachrichten nicht mit anderen Meldungen (z. B. der Alarmanlage) im selben Chat landen, legt
+          Home Assistant eine eigene Gruppe an und schickt ab dann alles dorthin. Die Mitglieder müssen im Add-on unter
+          <b>Anrufe → Erlaubte Rufnummern → Ausgehend</b> freigegeben sein.</p>
+          <div class="cols">
+            <label>Gruppenname <input name="group_name" value="${esc(this._state.groupName || `🎒 Untis – ${e.title}`)}" maxlength="100"></label>
+            <label>Mitglieder (Nummern mit Ländervorwahl, Komma) <input name="group_members" placeholder="+43 664 1234567"></label>
+          </div>
+          <label class="inline"><input type="checkbox" name="group_announce" checked> Nur Home Assistant darf in die Gruppe schreiben</label>
+          <div class="buttons"><button type="button" data-action="create-group">👥 Gruppe erstellen</button></div>
+        </div>
       </div>
       <div class="sub ${o.channel === "notify" ? "" : "hide"}">
         <label>Notify-Dienst <select name="notify_target">${opt(h.notify.map((n) => [n, n]), o.notify_target, "bitte wählen")}</select></label>
@@ -507,6 +524,24 @@ class UntisNotifyPanel extends HTMLElement {
         if (res) setTimeout(() => this._load(), 1000);
         break;
       }
+      case "create-group": {
+        const form = this.shadowRoot.querySelector("#notify");
+        const name = form.querySelector("input[name=group_name]").value.trim();
+        const members = form.querySelector("input[name=group_members]").value.split(",").map((x) => x.trim()).filter(Boolean);
+        const announce = form.querySelector("input[name=group_announce]").checked;
+        if (!name || !members.length) { this._flash("Bitte Gruppenname und mindestens eine Nummer angeben", true); return; }
+        this._state.groupName = name;
+        const res = await this._act(() => this._ws("whatsapp/create_group", { entry_id: e.entry_id, name, members, announce }));
+        if (res && res.ok) {
+          this._flash(res.invited && res.invited.length
+            ? "Gruppe erstellt. Nicht alle konnten direkt hinzugefügt werden – sie haben eine Einladung per WhatsApp bekommen."
+            : "Gruppe erstellt – ab jetzt landen alle Untis-Nachrichten dort.");
+          setTimeout(() => this._load(), 1500);
+        } else if (res && res.message && !ERRORS[res.error]) {
+          this._flash(res.message, true);
+        }
+        break;
+      }
       case "test-message": await this._act(() => this._ws("test_message", { entry_id: e.entry_id }), "Testnachricht gesendet"); break;
       case "search": {
         const q = this.shadowRoot.querySelector("#login input[name=query]").value;
@@ -587,6 +622,7 @@ const CSS = `
   button.danger { color: var(--error-color, #db4437); }
   button.small { padding: 4px 10px; font-size: 12px; }
   .sub.hide { display: none; }
+  .group { margin-top: 12px; padding: 4px 12px 12px; border: 1px dashed var(--divider-color); border-radius: 8px; }
   details { margin: 10px 0; } summary { cursor: pointer; color: var(--primary-color); }
   .preview { margin-top: 16px; padding: 12px; border-radius: 8px; background: var(--secondary-background-color, rgba(0,0,0,.04)); }
   .preview p { font-size: 15px; line-height: 1.5; }

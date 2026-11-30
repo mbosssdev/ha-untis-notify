@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - run: node --test tests/addon/untis.test.js
+      - run: node --test tests/addon/untis.test.js tests/addon/group.test.js
       - run: npm install --no-save jsdom@24 && node tests/panel/smoke.js
   integration:
     runs-on: ubuntu-latest

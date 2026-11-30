@@ -77,6 +77,7 @@ Alles in der Seitenleiste **Untis**:
 | **…und freigeben** | Im WhatsApp-Add-on (Seitenleiste *Untis WhatsApp*) unter **Anrufe → Erlaubte Rufnummern → Ausgehend** – nicht freigegebene Nummern werden nie angerufen. |
 | **Wohin Nachrichten gehen** | Tab **Benachrichtigungen** → Kanal: WhatsApp (Nummer/Gruppe), Telegram (Bot, Chat-ID) oder Notify; „Testnachricht senden“. |
 | **Erinnerungen, Änderungen** | Tab **Benachrichtigungen**. |
+| **Eigene WhatsApp-Gruppe** | Tab **Benachrichtigungen** → Kanal WhatsApp → **Eigene WhatsApp-Gruppe**: Name + Mitglieder → *Gruppe erstellen*. Danach landen alle Untis-Nachrichten in dieser Gruppe – getrennt von z. B. Alarmanlagen-Meldungen. Mitglieder müssen im Add-on freigegeben sein; wer nicht direkt hinzugefügt werden kann, bekommt einen Einladungslink. |
 | **Von welcher Nummer angerufen wird** | Das im Add-on gekoppelte WhatsApp-Konto. |
 
 Die Zugangsdaten werden – wie bei jeder Integration – nur in Home Assistant gespeichert.

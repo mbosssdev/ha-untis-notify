@@ -208,6 +208,34 @@ class CallController {
     return [...new Set([...this.options.callers, ...(this.allowlist?.incoming || [])])];
   }
 
+  /**
+   * Create a WhatsApp group for notifications (e.g. one per child, apart from alarm messages).
+   * Members must be on the outgoing allowlist, like call recipients. Anyone WhatsApp refuses to add
+   * directly (privacy settings) receives an invite link instead.
+   */
+  async createGroup({ subject, members, description = "", announce = true }) {
+    if (!this.connected || !this.socket) throw Object.assign(new Error("WhatsApp is not connected."), { status:503, code:"not_connected" });
+    for (const member of members) await this.assertOutgoingAllowed(member);
+    const socket = this.socket;
+    const meta = await socket.groupCreate(subject, members);
+    const jid = meta?.id;
+    if (!jid) throw Object.assign(new Error("group_create_failed"), { status:502, code:"group_create_failed" });
+    if (description) await socket.groupUpdateDescription(jid, description).catch(() => {});
+    if (announce) await socket.groupSettingUpdate(jid, "announcement").catch(() => {});
+    const participants = (meta.participants || []).length;
+    const invited = [];
+    if (participants < members.length + 1) {
+      try {
+        const code = await socket.groupInviteCode(jid);
+        for (const member of members) {
+          await socket.sendMessage(member, { text:`Einladung zur WhatsApp-Gruppe „${subject}“: https://chat.whatsapp.com/${code}` });
+          invited.push(member);
+        }
+      } catch { /* The group exists anyway; members can be added in WhatsApp. */ }
+    }
+    return { status:"created", jid, subject, participants, invited };
+  }
+
   /** Refuse outgoing calls to anyone not on the Web UI outgoing list. */
   async assertOutgoingAllowed(target) {
     if (!this.allowlist) return;

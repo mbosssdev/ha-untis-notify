@@ -128,3 +128,31 @@ async def _async(value):
 
 async def test_unused_entry_import():
     assert MockConfigEntry  # keep import used
+
+
+async def test_create_group_via_websocket(hass: HomeAssistant, env, freezer, hass_ws_client):  # noqa: F811
+    ws = await hass_ws_client(hass)
+    freezer.move_to("2026-11-30T12:00:00+01:00")
+
+    class GroupAddon(FakeAddon):
+        async def async_create_group(self, client_id, subject, members, description="", announce=True):
+            self.group = (client_id, subject, members, announce)
+            if members == ["439999999999@s.whatsapp.net"]:
+                raise AddonError("nicht erlaubt", 403, "recipient_not_allowed")
+            return {"status": "created", "jid": "120363000000000001@g.us", "subject": subject, "invited": []}
+
+    fake = GroupAddon(hass)
+    with patch("custom_components.untis_notify.manager.async_find_addon", return_value=fake):
+        entry = await _setup(hass, {"channel": "telegram"})
+        await ws.send_json({"id": 1, "type": "untis_notify/whatsapp/create_group", "entry_id": entry.entry_id,
+                            "name": "🎒 Untis – Max", "members": ["+43 999 9999999"]})
+        assert (await ws.receive_json())["result"]["error"] == "recipient_not_allowed"
+        await ws.send_json({"id": 2, "type": "untis_notify/whatsapp/create_group", "entry_id": entry.entry_id,
+                            "name": "🎒 Untis – Max", "members": ["+43 664 1234567"], "announce": False})
+        res = (await ws.receive_json())["result"]
+        await hass.async_block_till_done()
+    assert res == {"ok": True, "jid": "120363000000000001@g.us", "invited": []}
+    assert fake.group == ("default", "🎒 Untis – Max", ["436641234567@s.whatsapp.net"], False)
+    assert fake.texts[-1][1] == "120363000000000001@g.us"  # welcome message in the group
+    assert entry.options["channel"] == "whatsapp" and entry.options["whatsapp_to"] == "120363000000000001@g.us"
+    assert entry.options["whatsapp_group_name"] == "🎒 Untis – Max"

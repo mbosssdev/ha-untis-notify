@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
+from .addon import AddonError
 from .config_flow import INT_KEYS, async_test_login, login_from_qr_form, validate_schedule
 from .const import (
     CONF_SOURCE,
@@ -27,6 +28,7 @@ from .const import (
     SUBENTRY_SCHEDULE,
 )
 from .schedule import Schedule
+from .manager import normalize_target
 from .untis_api import UntisError, async_search_schools
 
 # Settings the panel may change in entry.options (everything except the login).
@@ -34,7 +36,7 @@ OPTION_KEYS = set(DEFAULTS) | {
     "timetable_calendar", "homework_entity", "exam_calendar", "telegram_config_entry", "telegram_chat_id",
     "whatsapp_client", "whatsapp_to", "notify_target", "active_from", "active_to", "changes_quiet_from",
     "changes_quiet_to", "template_start_title", "template_start_message", "template_half_title",
-    "template_half_message", "template_end_title", "template_end_message",
+    "template_half_message", "template_end_title", "template_end_message", "whatsapp_group_name",
 }
 SCHEDULE_KEYS = set(SCHEDULE_DEFAULTS) | {"free_day_time", "not_before", "not_after"}
 
@@ -114,7 +116,7 @@ def _helpers(hass: HomeAssistant) -> dict[str, Any]:
 def async_register(hass: HomeAssistant) -> None:
     for handler in (ws_overview, ws_options_save, ws_login_test, ws_login_save, ws_use_entities, ws_schools,
                     ws_schedule_save, ws_schedule_delete, ws_schedule_run, ws_schedule_preview, ws_test_message,
-                    ws_refresh):
+                    ws_refresh, ws_create_group):
         websocket_api.async_register_command(hass, handler)
 
 
@@ -306,3 +308,43 @@ async def ws_refresh(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     manager = _entry(hass, msg["entry_id"]).runtime_data
     await manager.async_refresh()
     connection.send_result(msg["id"], {"ok": True, "status": manager.status})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "untis_notify/whatsapp/create_group", vol.Required("entry_id"): str,
+                                  vol.Required("name"): str, vol.Required("members"): [str],
+                                  vol.Optional("announce", default=True): bool})
+@websocket_api.async_response
+async def ws_create_group(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Create a WhatsApp group (via the add-on) and send all messages of this entry there."""
+    entry = _entry(hass, msg["entry_id"])
+    manager = entry.runtime_data
+    addon = await manager._async_addon()  # noqa: SLF001
+    if addon is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "addon_missing"})
+        return
+    try:
+        members = [normalize_target(m) for m in msg["members"] if m.strip()]
+    except Exception:  # noqa: BLE001
+        connection.send_result(msg["id"], {"ok": False, "error": "invalid_number"})
+        return
+    if not members:
+        connection.send_result(msg["id"], {"ok": False, "error": "invalid_number"})
+        return
+    client_id = entry.options.get("whatsapp_client") or "default"
+    try:
+        result = await addon.async_create_group(
+            client_id, msg["name"].strip()[:100], members,
+            "Benachrichtigungen von Home Assistant – Untis Benachrichtigungen", msg["announce"])
+    except AddonError as err:
+        connection.send_result(msg["id"], {"ok": False, "error": err.code or "group_failed", "message": str(err)})
+        return
+    try:
+        await addon.async_send_text(client_id, result["jid"],
+                                    f"✅ Hier kommen ab jetzt die Untis-Nachrichten für {entry.title}.")
+    except AddonError:
+        pass  # the group works anyway
+    options = {**entry.options, "channel": "whatsapp", "whatsapp_to": result["jid"],
+               "whatsapp_group_name": result.get("subject") or msg["name"], "whatsapp_client": client_id}
+    hass.config_entries.async_update_entry(entry, options=options)
+    connection.send_result(msg["id"], {"ok": True, "jid": result["jid"], "invited": result.get("invited", [])})

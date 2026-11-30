@@ -52,6 +52,13 @@ const click = async (sel) => { const n = $(sel); if (!n) throw new Error("missin
   await click('[data-action="save-options"]');
   const opt = calls.find((c) => c.type === "untis_notify/options/save");
   console.log("options payload:", opt.options.minutes_before_start, opt.options.active_from, opt.options.channel, opt.options.reminder_weekdays.join(","));
+  entry.options.channel = "whatsapp";
+  await click('[data-tab="overview"]'); await click('[data-tab="notify"]');
+  $('#notify input[name=group_members]').value = "+43 664 1234567";
+  await click('[data-action="create-group"]');
+  const grp = calls.find((c) => c.type === "untis_notify/whatsapp/create_group");
+  console.log("group payload:", grp.name, grp.members.join(","), grp.announce);
+  if (grp.name !== "🎒 Untis – Max" || grp.members[0] !== "+43 664 1234567" || grp.announce !== true) throw new Error("group payload");
   await click('[data-tab="account"]');
   console.log("account qr:", !!$('#login input[name=qr_code]'));
   $('#login input[name=qr_code]').value = "untis://setschool?url=x&school=y&user=z&key=ABC";

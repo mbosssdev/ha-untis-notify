@@ -35,6 +35,9 @@ data:
   message: "Vergiss den Turnbeutel nicht!"
 ```
 
+**Eigene Gruppe:** In der Seitenleiste *Untis → Benachrichtigungen → WhatsApp → Eigene WhatsApp-Gruppe* legt das Add-on
+eine Gruppe an (nur freigegebene Nummern; sonst Einladungslink). Untis-Nachrichten landen dann getrennt von anderen Meldungen.
+
 Wenn ein Anruf endet, gibt es das Ereignis `whatsapp_tts_call_ended` mit `answered`, `reason`, `duration_seconds`, `to`.
 
 ## Herkunft
