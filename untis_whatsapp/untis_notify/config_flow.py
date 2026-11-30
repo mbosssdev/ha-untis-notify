@@ -41,6 +41,7 @@ from .const import (
     CONF_BEFORE_START,
     CONF_BEFORE_START_MIN,
     CONF_CALL_CLIENT,
+    CONF_CALL_GROUP,
     CONF_CHANGES,
     CONF_CHANGES_DAYS,
     CONF_CHANGES_SILENT_FROM,
@@ -412,6 +413,7 @@ def schema_schedule(v: dict, with_name: bool) -> vol.Schema:
         _field(CONF_ENABLED, v, True): BOOL,
         _field(CONF_ACTION, v, True): _select([ACTION_CALL, ACTION_MESSAGE, ACTION_BOTH], "action"),
         _field(CONF_RECIPIENTS, v): sel.TextSelector(sel.TextSelectorConfig(type=sel.TextSelectorType.TEL, multiple=True)),
+        _field(CONF_CALL_GROUP, v, True): BOOL,
         vol.Required("when"): section(vol.Schema({
             _field(CONF_TRIGGER, v, True): _select(TRIGGERS, "trigger", dropdown=True),
             _field(CONF_TIME, v, True): TIME,
@@ -448,7 +450,8 @@ def schema_schedule(v: dict, with_name: bool) -> vol.Schema:
 
 def validate_schedule(data: dict) -> dict[str, str]:
     errors: dict[str, str] = {}
-    if data.get(CONF_ACTION) in (ACTION_CALL, ACTION_BOTH) and not [r for r in data.get(CONF_RECIPIENTS) or [] if r.strip()]:
+    if data.get(CONF_ACTION) in (ACTION_CALL, ACTION_BOTH) and not data.get(CONF_CALL_GROUP) and not [
+            r for r in data.get(CONF_RECIPIENTS) or [] if r.strip()]:
         errors["base"] = "recipient_required"
     elif not data.get(CONF_WEEKDAYS):
         errors["base"] = "weekday_required"

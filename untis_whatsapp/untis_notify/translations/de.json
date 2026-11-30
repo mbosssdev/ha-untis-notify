@@ -92,7 +92,7 @@
       }
     },
     "error": {
-      "recipient_required": "Für Anrufe mindestens eine Telefonnummer angeben.",
+      "recipient_required": "Für Anrufe mindestens eine Telefonnummer angeben oder „Alle Mitglieder der Gruppe anrufen“ wählen.",
       "weekday_required": "Mindestens einen Wochentag wählen.",
       "content_required": "Mindestens einen Inhalt wählen oder einen eigenen Text eingeben.",
       "invalid_qr": "Das ist kein gültiger Untis-QR-Code (muss mit untis:// beginnen).",
@@ -194,7 +194,7 @@
       }
     },
     "error": {
-      "recipient_required": "Für Anrufe mindestens eine Telefonnummer angeben.",
+      "recipient_required": "Für Anrufe mindestens eine Telefonnummer angeben oder „Alle Mitglieder der Gruppe anrufen“ wählen.",
       "weekday_required": "Mindestens einen Wochentag wählen.",
       "content_required": "Mindestens einen Inhalt wählen oder einen eigenen Text eingeben."
     }
@@ -214,9 +214,11 @@
             "name": "Name",
             "enabled": "Aktiv",
             "action": "Was soll passieren",
-            "recipients": "Anrufen: Nummern (mit Ländervorwahl)"
+            "recipients": "Anrufen: Nummern (mit Ländervorwahl)",
+            "call_group_members": "Alle Mitglieder der WhatsApp-Gruppe anrufen"
           },
           "data_description": {
+            "call_group_members": "Die Gruppe aus „Benachrichtigungen → WhatsApp → Eigene Gruppe“. Wer neu dazukommt, wird automatisch mit angerufen (muss im Add-on freigegeben sein).",
             "recipients": "Werden nacheinander angerufen. Jede Nummer muss im WhatsApp-Add-on unter „Erlaubte Rufnummern → Ausgehend“ stehen."
           },
           "sections": {
@@ -281,9 +283,11 @@
             "name": "Name",
             "enabled": "Aktiv",
             "action": "Was soll passieren",
-            "recipients": "Anrufen: Nummern (mit Ländervorwahl)"
+            "recipients": "Anrufen: Nummern (mit Ländervorwahl)",
+            "call_group_members": "Alle Mitglieder der WhatsApp-Gruppe anrufen"
           },
           "data_description": {
+            "call_group_members": "Die Gruppe aus „Benachrichtigungen → WhatsApp → Eigene Gruppe“. Wer neu dazukommt, wird automatisch mit angerufen (muss im Add-on freigegeben sein).",
             "recipients": "Werden nacheinander angerufen. Jede Nummer muss im WhatsApp-Add-on unter „Erlaubte Rufnummern → Ausgehend“ stehen."
           },
           "sections": {
@@ -343,7 +347,7 @@
         }
       },
       "error": {
-        "recipient_required": "Für Anrufe mindestens eine Telefonnummer angeben.",
+        "recipient_required": "Für Anrufe mindestens eine Telefonnummer angeben oder „Alle Mitglieder der Gruppe anrufen“ wählen.",
         "weekday_required": "Mindestens einen Wochentag wählen.",
         "content_required": "Mindestens einen Inhalt wählen oder einen eigenen Text eingeben."
       },

@@ -156,3 +156,68 @@ async def test_create_group_via_websocket(hass: HomeAssistant, env, freezer, has
     assert fake.texts[-1][1] == "120363000000000001@g.us"  # welcome message in the group
     assert entry.options["channel"] == "whatsapp" and entry.options["whatsapp_to"] == "120363000000000001@g.us"
     assert entry.options["whatsapp_group_name"] == "🎒 Untis – Max"
+
+
+async def test_call_all_group_members(hass: HomeAssistant, env, freezer, hass_ws_client):  # noqa: F811
+    ws = await hass_ws_client(hass)
+    freezer.move_to("2026-11-30T12:00:00+01:00")
+
+    class GroupAddon(FakeAddon):
+        def __init__(self, hass):
+            super().__init__(hass)
+            self.lookups = []
+
+        async def async_group_members(self, client_id, group):
+            self.lookups.append(group)
+            # Home Assistant (superadmin) is already filtered out by AddonApi; see test below
+            return [{"jid": "436641234567@s.whatsapp.net", "lid": None, "admin": None},
+                    {"jid": None, "lid": "123456789012@lid", "admin": None}]
+
+    fake = GroupAddon(hass)
+    with patch("custom_components.untis_notify.manager.async_find_addon", return_value=fake):
+        entry = await _setup(hass, {"channel": "whatsapp", "whatsapp_to": "120363000000000001@g.us",
+                                    "whatsapp_group_name": "🎒 Untis – Max"},
+                             schedules={"Gruppe": {"recipients": ["+43 664 1234567"], "call_group_members": True,
+                                                   "trigger": "time", "time": "15:00:00", "retries": 0,
+                                                   "send_text_too": False}})
+        # preview shows who would be called (duplicate number only once)
+        await ws.send_json({"id": 1, "type": "untis_notify/schedule/preview", "entry_id": entry.entry_id,
+                            "data": {"action": "call", "recipients": [], "call_group_members": True,
+                                     "content": ["homework"]}})
+        pv = (await ws.receive_json())["result"]
+        assert pv["targets"] == ["+436641234567", "Gruppenmitglied (Nummer verborgen)"] and pv["targets_error"] is None
+        # saving without numbers is fine when the group is called
+        await ws.send_json({"id": 2, "type": "untis_notify/schedule/save", "entry_id": entry.entry_id, "title": "Nur Gruppe",
+                            "data": {"action": "call", "recipients": [], "call_group_members": True,
+                                     "content": ["homework"], "weekdays": ["mon"]}})
+        assert (await ws.receive_json())["result"]["ok"]
+        await hass.async_block_till_done()
+        sched = [s for s in entry.runtime_data.schedules.values() if s.name == "Gruppe"][0]
+        result = await sched.async_run()
+    assert [c[1] for c in fake.calls] == ["436641234567@s.whatsapp.net", "123456789012@lid"]
+    assert result["status"] == "ok" and fake.lookups[-1] == "120363000000000001@g.us"
+
+
+async def test_group_members_without_group(hass: HomeAssistant, env, freezer):  # noqa: F811
+    freezer.move_to("2026-11-30T12:00:00+01:00")
+    with patch("custom_components.untis_notify.manager.async_find_addon", return_value=FakeAddon(hass)):
+        entry = await _setup(hass, {"channel": "telegram"},
+                             schedules={"Gruppe": {"recipients": [], "call_group_members": True, "trigger": "time",
+                                                   "time": "15:00:00"}})
+        result = await _sched_of(entry).async_run()
+    assert result["status"] == "error" and "Keine WhatsApp-Gruppe" in result["error"]
+
+
+def _sched_of(entry):
+    return list(entry.runtime_data.schedules.values())[0]
+
+
+async def test_addon_group_members_filters_home_assistant(hass: HomeAssistant, aioclient_mock):
+    aioclient_mock.post(f"{URL}/groupMetadata", json={
+        "jid": "1@g.us", "subject": "x", "owner": "430000000000@s.whatsapp.net",
+        "participants": [{"jid": "430000000000@s.whatsapp.net", "lid": None, "admin": "superadmin"},
+                         {"jid": "436641234567@s.whatsapp.net", "lid": "1@lid", "admin": None},
+                         {"jid": None, "lid": "2@lid", "admin": "admin"}]})
+    members = await AddonApi(hass, URL, "t").async_group_members("default", "1@g.us")
+    assert [m.get("jid") or m.get("lid") for m in members] == ["436641234567@s.whatsapp.net", "2@lid"]
+    assert aioclient_mock.mock_calls[0][2] == {"clientId": "default", "to": "1@g.us"}

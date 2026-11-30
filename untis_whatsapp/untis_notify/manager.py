@@ -559,6 +559,17 @@ class UntisNotifyManager:
             "whatsapp", "make_call", {"clientId": client_id, "to": to, "message": message}, blocking=True)
         return message
 
+    async def async_group_targets(self) -> list[str]:
+        """Who is in this entry's WhatsApp group (without Home Assistant itself)."""
+        group = str(self.conf.get(CONF_WA_TO) or "")
+        if not group.endswith("@g.us"):
+            raise HomeAssistantError("Keine WhatsApp-Gruppe eingerichtet (Benachrichtigungen → WhatsApp → Eigene Gruppe).")
+        addon = await self._async_addon()
+        if addon is None:
+            raise HomeAssistantError("Gruppenmitglieder lesen geht nur mit dem WhatsApp-Add-on.")
+        members = await addon.async_group_members(self.conf.get(CONF_WA_CLIENT) or "default", group)
+        return [m.get("jid") or m.get("lid") for m in members if m.get("jid") or m.get("lid")]
+
     async def async_call(self, client_id: str, to: str, message: str) -> dict[str, Any]:
         """Place one call and wait until it ended.
 

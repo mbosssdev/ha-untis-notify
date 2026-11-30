@@ -60,6 +60,7 @@ ACTION_CALL = "call"
 ACTION_MESSAGE = "message"
 ACTION_BOTH = "both"
 CONF_RECIPIENTS = "recipients"
+CONF_CALL_GROUP = "call_group_members"  # call everyone in the entry's WhatsApp group
 CONF_CALL_CLIENT = "call_client"
 
 CONF_TRIGGER = "trigger"
@@ -132,6 +133,7 @@ SCHEDULE_DEFAULTS = {
     CONF_ENABLED: True,
     CONF_ACTION: ACTION_CALL,
     CONF_RECIPIENTS: [],
+    CONF_CALL_GROUP: False,
     CONF_CALL_CLIENT: "default",
     CONF_TRIGGER: TRIGGER_SCHOOL_END,
     CONF_TIME: "15:30:00",

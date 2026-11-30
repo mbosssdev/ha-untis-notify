@@ -218,7 +218,7 @@ async def ws_schools(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 async def ws_schedule_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     entry = _entry(hass, msg["entry_id"])
     data = {**SCHEDULE_DEFAULTS, **_clean(msg["data"], SCHEDULE_KEYS)}
-    for key in ("enabled", "skip_if_empty", "send_text_too", "fallback_message"):
+    for key in ("enabled", "skip_if_empty", "send_text_too", "fallback_message", "call_group_members"):
         if key in msg["data"]:
             data[key] = bool(msg["data"][key])
     for key in ("recipients", "content", "weekdays", "subject_filter"):
@@ -280,6 +280,12 @@ async def ws_schedule_preview(hass: HomeAssistant, connection: websocket_api.Act
     fake = SimpleNamespace(subentry_id="preview", title=msg["title"], data=data)
     sched = Schedule(manager, fake)  # type: ignore[arg-type]
     _, speech, message = await sched.async_build()
+    targets, targets_error = [], None
+    if data.get("action") in ("call", "both"):
+        try:
+            targets = await sched.async_targets()
+        except Exception as err:  # noqa: BLE001
+            targets_error = str(err)
     now = dt_util.now()
     next_runs = []
     for offset in range(SNAPSHOT_DAYS):
@@ -289,7 +295,16 @@ async def ws_schedule_preview(hass: HomeAssistant, connection: websocket_api.Act
         if len(next_runs) >= 3:
             break
     connection.send_result(msg["id"], {"speech": speech, "message": message, "length": len(speech),
-                                       "next_runs": next_runs})
+                                       "next_runs": next_runs, "targets": [_pretty(t) for t in targets],
+                                       "targets_error": targets_error})
+
+
+def _pretty(target: str) -> str:
+    if target.endswith("@s.whatsapp.net"):
+        return "+" + target.split("@")[0]
+    if target.endswith("@lid"):
+        return "Gruppenmitglied (Nummer verborgen)"
+    return target
 
 
 @websocket_api.require_admin

@@ -20,7 +20,7 @@ const ERRORS = {
   incomplete_login: "Bitte alle Felder ausfüllen.",
   invalid_auth: "Anmeldung abgelehnt – Daten prüfen (QR-Code evtl. neu erzeugen).",
   cannot_connect: "WebUntis ist nicht erreichbar oder liefert keinen Stundenplan.",
-  recipient_required: "Für Anrufe mindestens eine Telefonnummer angeben.",
+  recipient_required: "Für Anrufe mindestens eine Telefonnummer angeben oder „Alle Mitglieder der Gruppe anrufen“ wählen.",
   weekday_required: "Mindestens einen Wochentag wählen.",
   content_required: "Mindestens einen Inhalt wählen oder einen eigenen Text eingeben.",
   addon_missing: "Das WhatsApp-Add-on wurde nicht gefunden – Gruppen gehen nur mit dem Add-on „Untis Benachrichtigungen + WhatsApp“.",
@@ -189,6 +189,7 @@ class UntisNotifyPanel extends HTMLElement {
   }
 
   _renderSchedules(e) {
+    const whom = (d) => [...(d.recipients || []), ...(d.call_group_members ? [`alle in „${e.options.whatsapp_group_name || "Gruppe"}“`] : [])];
     const cards = e.schedules.map((s) => {
       const d = s.data;
       const action = (ACTIONS.find(([k]) => k === d.action) || [, ""])[1];
@@ -196,7 +197,7 @@ class UntisNotifyPanel extends HTMLElement {
       return `<div class="card sched ${d.enabled ? "" : "off"}">
         <div class="row"><h2>${esc(s.title)}</h2>
           <label class="switch"><input type="checkbox" data-action="toggle" data-id="${s.id}" ${d.enabled ? "checked" : ""}><span></span></label></div>
-        <div>${action}${d.recipients && d.recipients.length ? ` an ${esc(d.recipients.join(", "))}` : ""}</div>
+        <div>${action}${whom(d).length ? ` an ${esc(whom(d).join(", "))}` : ""}</div>
         <div class="muted">${esc(describeWhen(d))}</div>
         <div class="muted">Inhalt: ${esc(BLOCKS.filter(([k]) => (d.content || []).includes(k)).map(([, l]) => l).join(", ") || (d.template ? "eigener Text" : "–"))}</div>
         <div>Nächstes Mal: <b>${d.enabled ? fmtDate(s.next_run) : "deaktiviert"}</b>
@@ -222,6 +223,7 @@ class UntisNotifyPanel extends HTMLElement {
       `<option value="${k}" ${k === value ? "selected" : ""}>${l}</option>`).join("")}</select>`;
     const pv = this._state.preview;
     const relative = d.trigger !== "time";
+    const isGroup = String(e.options.whatsapp_to || "").endsWith("@g.us");
     return `<form class="card editor" id="editor">
       <h2>${ed.id ? "Bearbeiten" : "Neu"}: ${esc(ed.title)}</h2>
       <label>Name <input name="title" value="${esc(ed.title)}" required></label>
@@ -229,6 +231,9 @@ class UntisNotifyPanel extends HTMLElement {
       <label>Was soll passieren ${select("action", ACTIONS, d.action)}</label>
       <label>Nummern (mit Ländervorwahl, mehrere mit Komma)
         <input name="recipients" value="${esc((d.recipients || []).join(", "))}" placeholder="+43 664 1234567"></label>
+      <label class="inline ${isGroup ? "" : "dim"}"><input type="checkbox" name="call_group_members" ${d.call_group_members ? "checked" : ""} ${isGroup ? "" : "disabled"}>
+        Alle Mitglieder der WhatsApp-Gruppe ${isGroup ? `„${esc(e.options.whatsapp_group_name || "")}“ ` : ""}anrufen (nacheinander)</label>
+      ${isGroup ? "" : `<div class="muted">Dafür zuerst unter „Benachrichtigungen → WhatsApp“ eine eigene Gruppe erstellen.</div>`}
 
       <h3>🕐 Wann</h3>
       <label>Zeitpunkt ${select("trigger", TRIGGERS, d.trigger)}</label>
@@ -281,6 +286,7 @@ class UntisNotifyPanel extends HTMLElement {
       </div>
       ${pv ? `<div class="preview"><h3>So würde es klingen (${pv.length} Zeichen)</h3><p>${esc(pv.speech)}</p>
         <h3>Nachricht</h3><pre>${esc(pv.message)}</pre>
+        ${pv.targets_error ? `<div class="errtxt">${esc(pv.targets_error)}</div>` : pv.targets && pv.targets.length ? `<div>📞 Würde anrufen: ${esc(pv.targets.join(", "))}</div>` : ""}
         <div class="muted">Nächste Termine: ${pv.next_runs.length ? pv.next_runs.map(fmtDate).join(" · ") : "keine in den nächsten 14 Tagen"}</div></div>` : ""}
     </form>`;
   }
@@ -483,7 +489,7 @@ class UntisNotifyPanel extends HTMLElement {
           offset_minutes: 10, lesson_number: 1, weekdays: ["mon", "tue", "wed", "thu", "fri"], day_condition: "school_day",
           content: ["homework", "exams", "overdue"], plan_day: "next_school_day", homework_days: 3, exam_days: 7,
           greeting: "Hallo, hier ist dein Stundenplan.", closing: "", template: "", skip_if_empty: false, subject_filter: [],
-          max_length: 1000, retries: 2, retry_minutes: 5, send_text_too: true, fallback_message: true };
+          max_length: 1000, retries: 2, retry_minutes: 5, send_text_too: true, fallback_message: true, call_group_members: false };
         s.edit = { id: null, title: "Hausübungen am Heimweg", data: tpl }; s.preview = null; this._render(); break;
       }
       case "edit": {

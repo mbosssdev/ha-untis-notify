@@ -62,6 +62,13 @@ class AddonApi:
         return await self._post("voice/group", {"clientId": client_id, "subject": subject, "members": members,
                                                 "description": description, "announce": announce})
 
+    async def async_group_members(self, client_id: str, group: str) -> list[dict[str, Any]]:
+        """Participants of a group: [{jid, lid, admin}] (jid = phone JID if WhatsApp reveals it)."""
+        data = await self._post("groupMetadata", {"clientId": client_id, "to": group}, timeout=30)
+        owner = data.get("owner")
+        return [p for p in data.get("participants") or []
+                if p.get("admin") != "superadmin" and owner not in (p.get("jid"), p.get("lid"))]
+
     async def async_send_text(self, client_id: str, to: str, text: str) -> None:
         await self._post("sendMessage", {"clientId": client_id, "to": to, "body": {"text": text}})
 

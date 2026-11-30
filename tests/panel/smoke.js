@@ -59,6 +59,15 @@ const click = async (sel) => { const n = $(sel); if (!n) throw new Error("missin
   const grp = calls.find((c) => c.type === "untis_notify/whatsapp/create_group");
   console.log("group payload:", grp.name, grp.members.join(","), grp.announce);
   if (grp.name !== "🎒 Untis – Max" || grp.members[0] !== "+43 664 1234567" || grp.announce !== true) throw new Error("group payload");
+  entry.options.whatsapp_to = "120363000000000001@g.us"; entry.options.whatsapp_group_name = "🎒 Untis – Max";
+  await click('[data-tab="schedules"]'); await click('[data-action="edit"]');
+  const cb = $('#editor input[name=call_group_members]');
+  if (!cb || cb.disabled) throw new Error("group checkbox missing/disabled");
+  cb.checked = true; $('#editor input[name=recipients]').value = "";
+  await click('[data-action="save"]');
+  const last = calls.filter((c) => c.type === "untis_notify/schedule/save").pop();
+  console.log("group call payload:", last.data.call_group_members, last.data.recipients.length);
+  if (last.data.call_group_members !== true) throw new Error("call_group_members not sent");
   await click('[data-tab="account"]');
   console.log("account qr:", !!$('#login input[name=qr_code]'));
   $('#login input[name=qr_code]').value = "untis://setschool?url=x&school=y&user=z&key=ABC";

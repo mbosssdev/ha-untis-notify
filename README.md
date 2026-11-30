@@ -73,7 +73,7 @@ Alles in der Seitenleiste **Untis**:
 | Was | Wo |
 |---|---|
 | **Untis-Login** | Tab **Untis-Konto** – QR-Code, Benutzer/Passwort oder vorhandene Integration; „Testen“ prüft die Anmeldung. |
-| **Nummer, die angerufen wird** | Tab **Anrufe & Nachrichten** → Ablauf bearbeiten → **Nummern** (mit Ländervorwahl, z. B. `+43 664 1234567`). |
+| **Nummer, die angerufen wird** | Tab **Anrufe & Nachrichten** → Ablauf bearbeiten → **Nummern** (mit Ländervorwahl, z. B. `+43 664 1234567`) – oder **„Alle Mitglieder der WhatsApp-Gruppe anrufen“**: dann werden alle in der eigenen Untis-Gruppe nacheinander angerufen, neue Mitglieder automatisch (die Vorschau zeigt, wer angerufen würde). |
 | **…und freigeben** | Im WhatsApp-Add-on (Seitenleiste *Untis WhatsApp*) unter **Anrufe → Erlaubte Rufnummern → Ausgehend** – nicht freigegebene Nummern werden nie angerufen. |
 | **Wohin Nachrichten gehen** | Tab **Benachrichtigungen** → Kanal: WhatsApp (Nummer/Gruppe), Telegram (Bot, Chat-ID) oder Notify; „Testnachricht senden“. |
 | **Erinnerungen, Änderungen** | Tab **Benachrichtigungen**. |

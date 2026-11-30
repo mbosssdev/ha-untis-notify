@@ -92,7 +92,7 @@
       }
     },
     "error": {
-      "recipient_required": "Enter at least one phone number for calls.",
+      "recipient_required": "Enter at least one phone number or choose “call all members of the group”.",
       "weekday_required": "Select at least one weekday.",
       "content_required": "Select some content or enter a custom text.",
       "invalid_qr": "Not a valid Untis QR code (must start with untis://).",
@@ -194,7 +194,7 @@
       }
     },
     "error": {
-      "recipient_required": "Enter at least one phone number for calls.",
+      "recipient_required": "Enter at least one phone number or choose “call all members of the group”.",
       "weekday_required": "Select at least one weekday.",
       "content_required": "Select some content or enter a custom text."
     }
@@ -214,9 +214,11 @@
             "name": "Name",
             "enabled": "Active",
             "action": "What should happen",
-            "recipients": "Call: numbers (with country code)"
+            "recipients": "Call: numbers (with country code)",
+            "call_group_members": "Call all members of the WhatsApp group"
           },
           "data_description": {
+            "call_group_members": "The group from “Notifications → WhatsApp → own group”. New members are called automatically (they must be allowed in the add-on).",
             "recipients": "Called one after another. Each number must be in the WhatsApp add-on's outgoing allowlist."
           },
           "sections": {
@@ -281,9 +283,11 @@
             "name": "Name",
             "enabled": "Active",
             "action": "What should happen",
-            "recipients": "Call: numbers (with country code)"
+            "recipients": "Call: numbers (with country code)",
+            "call_group_members": "Call all members of the WhatsApp group"
           },
           "data_description": {
+            "call_group_members": "The group from “Notifications → WhatsApp → own group”. New members are called automatically (they must be allowed in the add-on).",
             "recipients": "Called one after another. Each number must be in the WhatsApp add-on's outgoing allowlist."
           },
           "sections": {
@@ -343,7 +347,7 @@
         }
       },
       "error": {
-        "recipient_required": "Enter at least one phone number for calls.",
+        "recipient_required": "Enter at least one phone number or choose “call all members of the group”.",
         "weekday_required": "Select at least one weekday.",
         "content_required": "Select some content or enter a custom text."
       },

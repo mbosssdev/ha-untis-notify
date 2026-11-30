@@ -21,6 +21,7 @@ from .const import (
     BLOCK_TOMORROW,
     CONF_ACTION,
     CONF_CALL_CLIENT,
+    CONF_CALL_GROUP,
     CONF_CLOSING,
     CONF_CONTENT,
     CONF_DAY_CONDITION,
@@ -224,6 +225,12 @@ class Schedule:
         unanswered = False
         if action in (ACTION_CALL, ACTION_BOTH):
             targets = recipients or [r for r in c.get(CONF_RECIPIENTS) or [] if str(r).strip()]
+            if not recipients and c.get(CONF_CALL_GROUP):
+                try:
+                    targets = await self.async_targets()
+                except Exception as err:  # noqa: BLE001
+                    result.update(status="error", error=f"Gruppenmitglieder: {err}")
+                    return self._finish(result)
             if not targets:
                 result.update(status="error", error="Keine Telefonnummer eingestellt")
                 return self._finish(result)
@@ -256,6 +263,18 @@ class Schedule:
         else:
             result["status"] = "unanswered" if unanswered else "ok"
         return self._finish(result)
+
+    async def async_targets(self) -> list[str]:
+        """Numbers from the form plus (optionally) everyone in the WhatsApp group, without duplicates."""
+        targets = [str(r).strip() for r in self.conf.get(CONF_RECIPIENTS) or [] if str(r).strip()]
+        if self.conf.get(CONF_CALL_GROUP):
+            targets += await self.manager.async_group_targets()
+        seen: list[str] = []
+        for t in targets:
+            key = "".join(ch for ch in t.split("@")[0] if ch.isdigit()) + ("@lid" if t.endswith("@lid") else "")
+            if key not in {"".join(ch for ch in s.split("@")[0] if ch.isdigit()) + ("@lid" if s.endswith("@lid") else "") for s in seen}:
+                seen.append(t)
+        return seen
 
     def _finish(self, result: dict[str, Any]) -> dict[str, Any]:
         self.last_result = result
