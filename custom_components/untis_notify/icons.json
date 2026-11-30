@@ -1,8 +1,0 @@
-{
-  "services": {
-    "run": {"service": "mdi:play"},
-    "call": {"service": "mdi:phone-outgoing"},
-    "send_overview": {"service": "mdi:send"},
-    "refresh": {"service": "mdi:refresh"}
-  }
-}
