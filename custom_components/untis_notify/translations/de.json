@@ -1,0 +1,236 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Untis Benachrichtigungen",
+        "description": "Wähle die WebUntis-Quellen und wie du benachrichtigt werden willst.",
+        "data": {
+          "name": "Name",
+          "timetable_calendar": "Stundenplan-Kalender",
+          "homework_entity": "Hausübungen (Sensor oder Kalender)",
+          "channel": "Benachrichtigen über"
+        },
+        "data_description": {
+          "timetable_calendar": "Kalender mit den Stunden, z. B. von „WebUntis (QR-Login)“ oder „Untis“.",
+          "homework_entity": "Hausübungslisten-Sensor der Untis-Integration (Attribut homeworks) oder ein Hausübungs-Kalender."
+        }
+      },
+      "channel": {
+        "title": "Nachrichten-Kanal",
+        "description": "Einstellungen für {channel}.",
+        "data": {
+          "telegram_config_entry": "Telegram-Bot",
+          "telegram_chat_id": "Chat-ID(s) (optional, mit Komma getrennt)",
+          "whatsapp_client": "WhatsApp-Konto (clientId)",
+          "whatsapp_to": "WhatsApp-Empfänger (Nummer mit Ländervorwahl)",
+          "notify_target": "Notify-Dienst oder -Entität, z. B. notify.mobile_app_handy"
+        }
+      },
+      "lessons": {
+        "title": "Stunden-Benachrichtigungen",
+        "data": {
+          "notify_before_start": "Vor Stundenbeginn melden",
+          "minutes_before_start": "Minuten vor Beginn",
+          "notify_half_time": "Halbzeit der Stunde melden",
+          "notify_before_end": "Vor Stundenende melden (mit nächster Stunde)",
+          "minutes_before_end": "Minuten vor Ende",
+          "notify_changes": "Stundenplan-Änderungen melden",
+          "homework_message": "Täglich Hausübungs-Übersicht schicken",
+          "homework_message_time": "Uhrzeit der Übersicht"
+        }
+      },
+      "call": {
+        "title": "Hausübungs-Anruf",
+        "description": "Ruft per WhatsApp an und liest die Hausübungen vor – z. B. am Heimweg. Braucht das Add-on „WhatsApp (TTS Calls)“ und die WhatsApp-Integration.",
+        "data": {
+          "call_enabled": "Hausübungen per WhatsApp-Anruf vorlesen",
+          "call_to": "Anrufen: Nummer mit Ländervorwahl",
+          "call_client": "WhatsApp-Konto für Anrufe (clientId)",
+          "call_mode": "Wann anrufen",
+          "call_after_school_minutes": "Minuten nach Schulschluss",
+          "call_time": "Feste Uhrzeit",
+          "call_weekdays": "Wochentage",
+          "homework_days": "Hausübungen der nächsten … Tage",
+          "include_overdue": "Überfällige Hausübungen erwähnen",
+          "call_greeting": "Begrüßung",
+          "call_max_length": "Maximale Textlänge im Anruf (Zeichen)",
+          "call_skip_if_empty": "Nicht anrufen, wenn keine Hausübungen",
+          "call_send_text": "Zusätzlich die komplette Liste als Nachricht schicken"
+        },
+        "data_description": {
+          "call_to": "Die Nummer muss im WhatsApp-Add-on unter „Erlaubte Rufnummern → Ausgehend“ stehen.",
+          "call_max_length": "Das WhatsApp-Add-on liest höchstens 300 Zeichen vor. Längere Listen werden gekürzt („und 2 weitere“).",
+          "call_after_school_minutes": "Gilt für „Nach Schulschluss“: Ende der letzten Stunde heute + diese Minuten."
+        }
+      }
+    },
+    "error": {
+      "call_to_required": "Bitte eine Telefonnummer angeben.",
+      "weekday_required": "Mindestens einen Wochentag wählen."
+    },
+    "abort": {
+      "already_configured": "Dieser Stundenplan ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "channel": {
+        "title": "Nachrichten-Kanal",
+        "description": "Einstellungen für {channel}.",
+        "data": {
+          "telegram_config_entry": "Telegram-Bot",
+          "telegram_chat_id": "Chat-ID(s) (optional, mit Komma getrennt)",
+          "whatsapp_client": "WhatsApp-Konto (clientId)",
+          "whatsapp_to": "WhatsApp-Empfänger (Nummer mit Ländervorwahl)",
+          "notify_target": "Notify-Dienst oder -Entität, z. B. notify.mobile_app_handy"
+        }
+      },
+      "lessons": {
+        "title": "Stunden-Benachrichtigungen",
+        "data": {
+          "notify_before_start": "Vor Stundenbeginn melden",
+          "minutes_before_start": "Minuten vor Beginn",
+          "notify_half_time": "Halbzeit der Stunde melden",
+          "notify_before_end": "Vor Stundenende melden (mit nächster Stunde)",
+          "minutes_before_end": "Minuten vor Ende",
+          "notify_changes": "Stundenplan-Änderungen melden",
+          "homework_message": "Täglich Hausübungs-Übersicht schicken",
+          "homework_message_time": "Uhrzeit der Übersicht"
+        }
+      },
+      "call": {
+        "title": "Hausübungs-Anruf",
+        "description": "Ruft per WhatsApp an und liest die Hausübungen vor – z. B. am Heimweg. Braucht das Add-on „WhatsApp (TTS Calls)“ und die WhatsApp-Integration.",
+        "data": {
+          "call_enabled": "Hausübungen per WhatsApp-Anruf vorlesen",
+          "call_to": "Anrufen: Nummer mit Ländervorwahl",
+          "call_client": "WhatsApp-Konto für Anrufe (clientId)",
+          "call_mode": "Wann anrufen",
+          "call_after_school_minutes": "Minuten nach Schulschluss",
+          "call_time": "Feste Uhrzeit",
+          "call_weekdays": "Wochentage",
+          "homework_days": "Hausübungen der nächsten … Tage",
+          "include_overdue": "Überfällige Hausübungen erwähnen",
+          "call_greeting": "Begrüßung",
+          "call_max_length": "Maximale Textlänge im Anruf (Zeichen)",
+          "call_skip_if_empty": "Nicht anrufen, wenn keine Hausübungen",
+          "call_send_text": "Zusätzlich die komplette Liste als Nachricht schicken"
+        },
+        "data_description": {
+          "call_to": "Die Nummer muss im WhatsApp-Add-on unter „Erlaubte Rufnummern → Ausgehend“ stehen.",
+          "call_max_length": "Das WhatsApp-Add-on liest höchstens 300 Zeichen vor. Längere Listen werden gekürzt („und 2 weitere“).",
+          "call_after_school_minutes": "Gilt für „Nach Schulschluss“: Ende der letzten Stunde heute + diese Minuten."
+        }
+      },
+      "init": {
+        "title": "Untis Benachrichtigungen",
+        "description": "Wähle die WebUntis-Quellen und wie du benachrichtigt werden willst.",
+        "data": {
+          "timetable_calendar": "Stundenplan-Kalender",
+          "homework_entity": "Hausübungen (Sensor oder Kalender)",
+          "channel": "Benachrichtigen über"
+        },
+        "data_description": {
+          "timetable_calendar": "Kalender mit den Stunden, z. B. von „WebUntis (QR-Login)“ oder „Untis“.",
+          "homework_entity": "Hausübungslisten-Sensor der Untis-Integration (Attribut homeworks) oder ein Hausübungs-Kalender."
+        }
+      }
+    },
+    "error": {
+      "call_to_required": "Bitte eine Telefonnummer angeben.",
+      "weekday_required": "Mindestens einen Wochentag wählen."
+    }
+  },
+  "selector": {
+    "channel": {
+      "options": {
+        "telegram": "Telegram",
+        "whatsapp": "WhatsApp",
+        "notify": "Notify (Handy-App usw.)",
+        "none": "Keine Nachrichten (nur Anruf)"
+      }
+    },
+    "call_mode": {
+      "options": {
+        "after_school": "Nach Schulschluss (am Heimweg)",
+        "time": "Zu einer festen Uhrzeit"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Montag",
+        "tue": "Dienstag",
+        "wed": "Mittwoch",
+        "thu": "Donnerstag",
+        "fri": "Freitag",
+        "sat": "Samstag",
+        "sun": "Sonntag"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "homework": {
+        "name": "Hausübungen"
+      },
+      "next_call": {
+        "name": "Nächster Anruf"
+      },
+      "last_call": {
+        "name": "Letzter Anruf"
+      }
+    },
+    "button": {
+      "call_now": {
+        "name": "Hausübungen jetzt anrufen"
+      },
+      "send_now": {
+        "name": "Hausübungen jetzt senden"
+      }
+    }
+  },
+  "services": {
+    "call_homework": {
+      "name": "Hausübungen anrufen",
+      "description": "Ruft per WhatsApp an und liest die Hausübungen vor.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Eintrag",
+          "description": "Nur diesen Eintrag (leer = alle)."
+        },
+        "to": {
+          "name": "Nummer",
+          "description": "Andere Nummer als eingestellt (optional)."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Wie viele Tage vorausschauen."
+        }
+      }
+    },
+    "send_homework": {
+      "name": "Hausübungen senden",
+      "description": "Schickt die Hausübungs-Übersicht als Nachricht.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Eintrag",
+          "description": "Nur diesen Eintrag (leer = alle)."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Wie viele Tage vorausschauen."
+        }
+      }
+    },
+    "refresh": {
+      "name": "Aktualisieren",
+      "description": "Stundenplan und Hausübungen sofort neu lesen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Eintrag",
+          "description": "Nur diesen Eintrag (leer = alle)."
+        }
+      }
+    }
+  }
+}

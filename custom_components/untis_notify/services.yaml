@@ -1,0 +1,36 @@
+call_homework:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: untis_notify
+    to:
+      example: "+436641234567"
+      selector:
+        text:
+          type: tel
+    days:
+      example: 3
+      selector:
+        number:
+          min: 1
+          max: 14
+          mode: box
+send_homework:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: untis_notify
+    days:
+      selector:
+        number:
+          min: 1
+          max: 14
+          mode: box
+refresh:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: untis_notify
