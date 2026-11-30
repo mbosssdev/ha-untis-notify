@@ -1,0 +1,53 @@
+run:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: untis_notify
+    schedule:
+      required: true
+      example: "Hausübungen am Heimweg"
+      selector:
+        text:
+    to:
+      example: "+436641234567"
+      selector:
+        text:
+          type: tel
+          multiple: true
+    wait:
+      default: false
+      selector:
+        boolean:
+call:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: untis_notify
+    to:
+      required: true
+      example: "+436641234567"
+      selector:
+        text:
+          type: tel
+    message:
+      selector:
+        text:
+          multiline: true
+    client_id:
+      default: default
+      selector:
+        text:
+send_overview:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: untis_notify
+refresh:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: untis_notify
