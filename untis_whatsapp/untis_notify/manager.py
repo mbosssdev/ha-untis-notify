@@ -112,6 +112,30 @@ def normalize_target(value: str) -> str:
     return f"{match.group(1)}@s.whatsapp.net"
 
 
+# ---------------------------------------------------------------- message markup
+# Texts use **bold** and ~~strike~~; every channel gets its own format.
+_BOLD = re.compile(r"\*\*(.+?)\*\*", re.S)
+_STRIKE = re.compile(r"~~(.+?)~~", re.S)
+
+
+def bold_title(title: str) -> str:
+    """Titles are bold as a whole unless they already mark their own bold part."""
+    return title if "**" in title or not title else f"**{title}**"
+
+
+def markup_whatsapp(text: str) -> str:
+    return _STRIKE.sub(r"~\1~", _BOLD.sub(r"*\1*", text or ""))
+
+
+def markup_html(text: str) -> str:
+    escaped = html.escape(text or "", quote=False)
+    return _STRIKE.sub(r"<s>\1</s>", _BOLD.sub(r"<b>\1</b>", escaped))
+
+
+def strip_markup(text: str) -> str:
+    return _STRIKE.sub(r"\1", _BOLD.sub(r"\1", text or ""))
+
+
 def shorten(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
@@ -305,7 +329,8 @@ class UntisNotifyManager:
             await self._async_send_changes(upcoming)
 
     async def _async_send_changes(self, changes: list[texts.Change]) -> None:
-        await self.async_send("⚠️ Stundenplan geändert", texts.changes_table(changes, dt_util.as_local), monospace=True)
+        await self.async_send("⚠️ **Stundenplan geändert**",
+                              texts.changes_message(changes, dt_util.as_local, dt_util.now().date()))
 
     def changes_since(self, hours: int = 24) -> list[texts.Change]:
         border = dt_util.now() - timedelta(hours=hours)
@@ -476,8 +501,9 @@ class UntisNotifyManager:
             if channel == CHANNEL_TELEGRAM:
                 await self._send_telegram(title, message, monospace)
             elif channel == CHANNEL_WHATSAPP:
-                body = f"```{message}```" if monospace else message
-                await self._send_whatsapp(f"*{title}*\n{body}" if title else body)
+                body = f"```{strip_markup(message)}```" if monospace else markup_whatsapp(message)
+                gap = "\n\n" if "\n\n" in body or body.startswith("📅") else "\n"
+                await self._send_whatsapp(f"{markup_whatsapp(bold_title(title))}{gap}{body}" if title else body)
             elif channel == CHANNEL_NOTIFY:
                 await self._send_notify(title, message)
             else:
@@ -504,10 +530,10 @@ class UntisNotifyManager:
             {"clientId": client_id, "to": to, "message": {"active_choice": "Text", "Text": text}}, blocking=True)
 
     async def _send_telegram(self, title: str, message: str, monospace: bool) -> None:
-        body = html.escape(message)
-        data: dict[str, Any] = {"parse_mode": "html", "message": f"<pre>{body}</pre>" if monospace else body}
+        body = f"<pre>{html.escape(strip_markup(message))}</pre>" if monospace else markup_html(message)
+        data: dict[str, Any] = {"parse_mode": "html", "message": body}
         if title:
-            data["title"] = f"<b>{html.escape(title)}</b>"
+            data["title"] = markup_html(bold_title(title))
         if self.conf.get(CONF_TELEGRAM_ENTRY):
             data["config_entry_id"] = self.conf[CONF_TELEGRAM_ENTRY]
         if chat := str(self.conf.get(CONF_TELEGRAM_CHAT) or "").strip():
@@ -516,6 +542,7 @@ class UntisNotifyManager:
 
     async def _send_notify(self, title: str, message: str) -> None:
         target = str(self.conf.get(CONF_NOTIFY_TARGET) or "")
+        title, message = strip_markup(title), strip_markup(message)
         if self.hass.states.get(target) is not None:  # notify entity
             await self.hass.services.async_call(
                 "notify", "send_message", {"entity_id": target, "title": title, "message": message}, blocking=True)

@@ -140,6 +140,8 @@ Beispiele:
 
 ### Eigene Texte (Vorlagen)
 
+In allen Texten geht `**fett**` und `~~durchgestrichen~~` – das wird für WhatsApp, Telegram und die Handy-App jeweils passend umgewandelt.
+
 Erinnerungen – Variablen: `subject`, `short`, `room`, `teacher`, `rooms`, `start`, `end`, `minutes`, `minutes_left`,
 `lessons_after`, `school_end`, `is_first`, `is_last`, `room_changed`, `next_subject`, `next_rooms`, `next_start`,
 `default_title`, `default_message`.

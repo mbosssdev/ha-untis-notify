@@ -58,8 +58,10 @@ class Change:
 
     start: datetime
     subject: str
-    details: list[str] = field(default_factory=list)  # for the table
+    details: list[str] = field(default_factory=list)  # short notes (legacy table)
     spoken: str = ""  # for speech
+    icon: str = "🔄"
+    text: str = ""  # one readable line with **bold** markup (messages)
 
 
 # ================================================================ parsing
@@ -204,25 +206,38 @@ def lesson_variables(group: list[Lesson], same_day: list[Lesson], now: datetime,
     }
 
 
+def _who(rooms: str, teacher: str) -> str:
+    parts = [f"📍 Raum {rooms}" if rooms else "", f"👤 {teacher}" if teacher else ""]
+    return " · ".join(p for p in parts if p)
+
+
 def default_start(v: dict, minutes: int) -> tuple[str, str]:
-    title = f"📚 {v['subject']} in {minutes} Minuten"
-    lines = [f"🏫 {v['rooms']}", f"🕐 {v['start']} – {v['end']}"]
+    title = f"📚 **{v['subject']}** in {minutes} Minuten"
+    lines = [f"🕗 {v['start']} – {v['end']}"]
+    if who := _who(v["room"], v["teacher"]):
+        lines.append(who)
+    if v.get("room_changed") and not v.get("is_first"):
+        lines.append("🚶 Raumwechsel!")
     if v["lessons_after"] == 0:
-        lines.append("🎉 Letzte Stunde heute!")
+        lines.append("🎉 Letzte Stunde heute")
     else:
-        lines.append(f"📊 Danach noch {v['lessons_after']} Stunde(n) – Schluss um {v['school_end']}")
+        n = v["lessons_after"]
+        lines.append(f"⏭️ Danach noch {n} {'Stunde' if n == 1 else 'Stunden'} · Schluss {v['school_end']}")
     return title, "\n".join(lines)
 
 
 def default_half(v: dict) -> tuple[str, str]:
-    return f"⏳ Halbzeit: {v['subject']}", f"Noch {v['minutes_left']} Minuten – Ende um {v['end']}"
+    return f"⏳ **Halbzeit** · {v['subject']}", f"Noch {v['minutes_left']} Minuten · Ende {v['end']}"
 
 
 def default_end(v: dict, minutes: int) -> tuple[str, str]:
-    title = f"🔔 {v['subject']} endet in {minutes} Minuten ({v['end']})"
+    title = f"🔔 **{v['subject']}** endet um {v['end']}"
     if not v["next_subject"]:
         return title, "🎉 Danach hast du Schluss!"
-    return title, f"➡️ Danach: {v['next_subject']} um {v['next_start']}\n🏫 {v['next_rooms']}"
+    lines = [f"➡️ Danach **{v['next_subject']}** um {v['next_start']}"]
+    if v.get("next_rooms"):
+        lines.append(f"📍 Raum {v['next_rooms']}")
+    return title, "\n".join(lines)
 
 
 # kept for backwards compatibility of callers/tests
@@ -243,6 +258,10 @@ def msg_lesson_ending(group, same_day, minutes, hm):
 
 def _speak_time(dt: datetime) -> str:
     return f"{dt.hour} Uhr" if dt.minute == 0 else f"{dt.hour} Uhr {dt.minute}"
+
+
+def _rooms_teachers(lessons: list[Lesson]) -> str:
+    return ", ".join(uniq(" · ".join(x for x in (f"Raum {l.room}" if l.room else "", l.teacher) if x) for l in lessons))
 
 
 def diff_timetable(old: list[Lesson], new: list[Lesson], window_start: datetime, window_end: datetime, local,
@@ -266,40 +285,78 @@ def diff_timetable(old: list[Lesson], new: list[Lesson], window_start: datetime,
         subject = (d or w)[0].short
         long = names.get(subject, (d or w)[0].long)
         if not d:
-            det, spoken = ["gestrichen ➖"], f"{long} ist gestrichen"
+            icon, det, spoken = "➖", ["gestrichen ➖"], f"{long} ist gestrichen"
+            text = f"~~{long}~~ – gestrichen"
         elif all(l.cancelled for l in d) and not any(l.cancelled for l in w):
-            det, spoken = ["entfällt ❌"], f"{long} entfällt"
+            icon, det, spoken = "❌", ["entfällt ❌"], f"{long} entfällt"
+            text = f"**{long}** entfällt"
         elif not w:
+            icon = "➕"
             det = [f"neu {x} ➕" for x in uniq(f"{l.short} {l.room}·{l.teacher}".strip("·") for l in d)]
             spoken = f"neu: {long} in Raum {', '.join(uniq(l.room for l in d))}"
+            still = [l for l in new_l if l.start == slot and l not in d and not l.cancelled]
+            text = (f"**{long}** – zusätzlich {_rooms_teachers(d)}" if still
+                    else f"**{long}** – neu ({_rooms_teachers(d)})")
         elif len(w) == 1 and len(d) == 1:
             a, b = w[0], d[0]
-            det, said = [], []
+            det, said, parts = [], [], []
+            icon = "🔄"
             if a.short != b.short:
                 det.append(f"Fach {a.short}→{b.short}")
                 said.append(f"{names.get(b.short, b.long)} statt {names.get(a.short, a.long)}")
+                long = names.get(b.short, b.long)
+                parts.append(f"statt ~~{names.get(a.short, a.long)}~~")
             if a.room != b.room:
                 det.append(f"Raum {a.room}→{b.room}")
                 said.append(f"jetzt in Raum {b.room}")
+                parts.append(f"Raum ~~{a.room}~~ → **{b.room}**")
             if a.teacher != b.teacher:
                 det.append(f"Lehrer {a.teacher}→{b.teacher}")
                 said.append(f"bei {b.teacher}")
+                parts.append(f"👤 ~~{a.teacher or '–'}~~ → **{b.teacher or '–'}**")
             if a.cancelled and not b.cancelled:
                 det.append("findet wieder statt ✅")
                 said.append("findet wieder statt")
+                parts.append("findet wieder statt")
+                icon = "✅"
             det = det or ["geändert"]
             spoken = f"{long} " + ", ".join(said or ["geändert"])
+            text = f"**{long}** – " + ", ".join(parts or ["geändert"])
         else:
+            icon = "🔄"
             det = ["vorher " + ", ".join(uniq(f"{l.room}·{l.teacher}" for l in w)),
                    "jetzt " + ", ".join(uniq(f"{l.room}·{l.teacher}" for l in d))]
             spoken = f"{long} jetzt in Raum {', '.join(uniq(l.room for l in d))}"
+            text = f"**{long}** – jetzt {_rooms_teachers(d)} (vorher {_rooms_teachers(w)})"
         dt = local(slot)
-        changes.append(Change(start=slot, subject=subject, details=det,
+        changes.append(Change(start=slot, subject=subject, details=det, icon=icon, text=text,
                               spoken=f"{WEEKDAYS_LONG[dt.weekday()]} um {_speak_time(dt)}: {spoken}"))
     return changes
 
 
+def date_label(day: date, today: date | None = None) -> str:
+    """'Heute, Di 1.12.' / 'Morgen, Mi 2.12.' / 'Donnerstag, 3.12.'"""
+    short = f"{WEEKDAYS_SHORT[day.weekday()]} {day.day}.{day.month}."
+    if today is not None and (day - today).days in (0, 1, 2):
+        return f"{cap(day_word(day, today))}, {short}"
+    return f"{WEEKDAYS_LONG[day.weekday()]}, {day.day}.{day.month}."
+
+
+def changes_message(changes: list[Change], local, today: date | None = None) -> str:
+    """Changes grouped by day, one readable line per lesson (phone friendly)."""
+    days: dict[date, list[Change]] = {}
+    for c in sorted(changes, key=lambda c: c.start):
+        days.setdefault(local(c.start).date(), []).append(c)
+    blocks = []
+    for day, items in days.items():
+        lines = [f"📅 **{date_label(day, today)}**"]
+        lines += [f"{c.icon} {local(c.start):%H:%M} · {c.text}" for c in items]
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
 def changes_table(changes: list[Change], local) -> str:
+    """Legacy monospace table (kept for templates/compatibility)."""
     if not changes:
         return ""
     fmt = "{:<6} {:<5} {:<5} {}"
@@ -459,35 +516,40 @@ def build_speech(c: Content, blocks: list[str], greeting: str, closing: str, max
 
 
 def build_message(c: Content, blocks: list[str], local) -> str:
-    """Written overview (Telegram / WhatsApp / notify)."""
-    lines: list[str] = []
+    """Written overview (Telegram / WhatsApp / notify) with **bold** markup, one block per topic."""
+    sections: list[str] = []
     for block in blocks:
+        lines: list[str] = []
         if block == "plan" and c.plan:
             p = c.plan
-            lines.append(f"🗓️ {cap(day_word(p['date'], c.today))}: {p['count']} Stunden, {p['start']:%H:%M}–{p['end']:%H:%M}, "
-                         f"zuerst {p['first_subject']} ({p['first_room']})")
+            n = p["count"]
+            lines += [f"🗓️ **{date_label(p['date'], c.today)}**",
+                      f"{n} {'Stunde' if n == 1 else 'Stunden'} · {p['start']:%H:%M} – {p['end']:%H:%M}",
+                      f"Zuerst **{p['first_subject']}** (Raum {p['first_room']})"]
+            if p.get("cancelled"):
+                lines.append(f"❌ {p['cancelled']} Stunde(n) entfallen")
         elif block == "homework":
             if not c.homework:
-                lines.append(f"✅ Keine offenen Hausübungen für die nächsten {c.homework_days} Tage.")
-                continue
-            lines.append(f"📝 Hausübungen – nächste {c.homework_days} Tage")
-            for h in c.homework:
-                lines.append(f"📅 {cap(day_word(h.due, c.today))} ({h.due:%d.%m.}) – {c.name(h.subject)}")
-                lines.extend(f"  • {part.strip()}" for part in h.text.splitlines() if part.strip())
+                lines.append(f"✅ Keine offenen Hausübungen für die nächsten {c.homework_days} Tage")
+            else:
+                lines.append(f"📝 **Hausübungen** · nächste {c.homework_days} Tage")
+                for h in c.homework:
+                    lines.append(f"\n📅 **{date_label(h.due, c.today)}** · {c.name(h.subject)}")
+                    lines += [f"• {part.strip()}" for part in h.text.splitlines() if part.strip()]
         elif block == "exams" and c.exams:
-            lines.append("🎓 Prüfungen")
-            for e in c.exams:
-                lines.append(f"  • {cap(day_word(e.day, c.today))} ({e.day:%d.%m.}) – {c.name(e.subject)}"
-                             + (f": {e.text.splitlines()[0]}" if e.text else ""))
+            lines.append("🎓 **Prüfungen**")
+            lines += [f"• **{date_label(e.day, c.today)}** · {c.name(e.subject)}"
+                      + (f" – {e.text.splitlines()[0]}" if e.text else "") for e in c.exams]
         elif block == "overdue" and c.overdue:
-            lines.append(f"⚠️ Überfällig: {len(c.overdue)}")
-            for h in c.overdue:
-                first = h.text.splitlines()[0] if h.text else ""
-                lines.append(f"  • {c.name(h.subject)} ({h.due:%d.%m.}): {first}")
+            lines.append(f"⚠️ **Überfällig** ({len(c.overdue)})")
+            lines += [f"• {c.name(h.subject)} ({h.due.day}.{h.due.month}.): {h.text.splitlines()[0] if h.text else ''}"
+                      for h in c.overdue]
         elif block == "changes" and c.changes:
-            lines.append("⚠️ Stundenplanänderungen")
-            lines.extend(f"  • {ch.spoken}" for ch in c.changes)
-    return "\n".join(lines)
+            lines.append("⚠️ **Stundenplanänderungen**")
+            lines.append(changes_message(c.changes, local, c.today))
+        if lines:
+            sections.append("\n".join(lines))
+    return "\n\n".join(sections)
 
 
 def content_variables(c: Content) -> dict:

@@ -31,6 +31,7 @@ const ERRORS = {
 const STATUS = { ok: "✅ OK", error: "❌ Fehler", unanswered: "📵 Nicht abgehoben", skipped: "⏭️ Übersprungen", running: "⏳ Läuft" };
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const markup = (v) => esc(v).replace(/\*\*(.+?)\*\*/gs, "<b>$1</b>").replace(/~~(.+?)~~/gs, "<s>$1</s>");
 const hhmm = (v) => (v ? String(v).slice(0, 5) : "");
 const fmtDate = (iso) => {
   if (!iso) return "–";
@@ -285,7 +286,7 @@ class UntisNotifyPanel extends HTMLElement {
         <button type="button" data-action="cancel">Abbrechen</button>
       </div>
       ${pv ? `<div class="preview"><h3>So würde es klingen (${pv.length} Zeichen)</h3><p>${esc(pv.speech)}</p>
-        <h3>Nachricht</h3><pre>${esc(pv.message)}</pre>
+        <h3>Nachricht</h3><pre>${markup(pv.message)}</pre>
         ${pv.targets_error ? `<div class="errtxt">${esc(pv.targets_error)}</div>` : pv.targets && pv.targets.length ? `<div>📞 Würde anrufen: ${esc(pv.targets.join(", "))}</div>` : ""}
         <div class="muted">Nächste Termine: ${pv.next_runs.length ? pv.next_runs.map(fmtDate).join(" · ") : "keine in den nächsten 14 Tagen"}</div></div>` : ""}
     </form>`;

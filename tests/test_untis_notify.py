@@ -75,7 +75,7 @@ def test_parse_groups_and_variables(vienna):
     assert v["lessons_after"] == 1 and v["next_subject"] == "Sozial- und Personalkompetenz"
     assert v["is_first"] is False and v["is_last"] is False and v["room_changed"] is True  # 278 -> 254
     title, msg = texts.default_start(v, 5)
-    assert title == "📚 Deutsch in 5 Minuten" and "Schluss um 16:55" in msg
+    assert title == "📚 **Deutsch** in 5 Minuten" and "Schluss 16:55" in msg and "Raumwechsel" in msg
 
 
 def test_diff_changes(vienna):
@@ -113,7 +113,7 @@ def test_speech_and_message(vienna):
     short = texts.build_speech(c, ["homework", "exams", "overdue"], "Hallo!", "", 300)
     assert len(short) <= 300 and "Den Rest schicke ich dir als Nachricht." in short
     msg = texts.build_message(c, ["homework", "exams", "overdue"], dt_util.as_local)
-    assert "📅 Morgen (01.12.) – Deutsch" in msg and "Prüfungen" in msg and "Überfällig: 1" in msg
+    assert "📅 **Morgen, Di 1.12.** · Deutsch" in msg and "**Prüfungen**" in msg and "**Überfällig** (1)" in msg
     empty = texts.Content(date(2026, 11, 30), 3, [], [], [], None, [], NAMES)
     assert empty.is_empty
     assert "keine offenen Hausübungen" in texts.build_speech(empty, ["homework"], "", "", 300)
@@ -365,7 +365,7 @@ async def test_free_day_message_and_switch(hass: HomeAssistant, env, freezer):
     assert sched.next_run.isoformat().startswith("2026-11-30T18:00")
     await _tick(hass, freezer, "2026-11-30T18:00:01+01:00")
     assert sched.last_result["status"] == "ok"
-    assert "Morgen (01.12.) – Deutsch" in env.calls["tg"][-1]["message"]
+    assert "📅 <b>Morgen, Di 1.12.</b> · Deutsch" in env.calls["tg"][-1]["message"]
     switch = hass.states.async_all("switch")[0]
     await hass.services.async_call("switch", "turn_off", {"entity_id": switch.entity_id}, blocking=True)
     await hass.async_block_till_done()
@@ -398,5 +398,28 @@ async def test_change_detection_and_quiet_time(hass: HomeAssistant, env, freezer
     assert not [c for c in env.calls["tg"] if "Stundenplan geändert" in c.get("title", "")]  # quiet time
     await _tick(hass, freezer, "2026-12-01T07:00:01+01:00")
     change = [c for c in env.calls["tg"] if "Stundenplan geändert" in c.get("title", "")]
-    assert change and "Raum 278→165" in change[0]["message"] and change[0]["message"].startswith("<pre>")
+    assert change and "Raum <s>278</s> → <b>165</b>" in change[0]["message"]
+    assert change[0]["message"].startswith("📅 <b>Heute, Di 1.12.</b>")
     assert entry.runtime_data.changes_since(24)
+
+
+def test_markup_per_channel(vienna):
+    from custom_components.untis_notify.manager import bold_title, markup_html, markup_whatsapp, strip_markup
+
+    text = "🔄 09:55 · **Mathe** – Raum ~~278~~ → **165** <b>"
+    assert markup_whatsapp(text) == "🔄 09:55 · *Mathe* – Raum ~278~ → *165* <b>"
+    assert markup_html(text) == "🔄 09:55 · <b>Mathe</b> – Raum <s>278</s> → <b>165</b> &lt;b&gt;"
+    assert strip_markup(text) == "🔄 09:55 · Mathe – Raum 278 → 165 <b>"
+    assert bold_title("📝 Heimweg") == "**📝 Heimweg**" and bold_title("⏳ **Halbzeit** · D") == "⏳ **Halbzeit** · D"
+
+
+def test_changes_message_grouped_by_day(vienna):
+    old = _lessons(DAY)
+    new = [dict(e) for e in DAY]
+    new[2] = {**new[2], "summary": "D (entfällt) • 254"}
+    new[6] = ev("2026-12-02T11:35:00+01:00", "2026-12-02T12:25:00+01:00", "D", "254", "XYZ", "Deutsch")
+    changes = texts.diff_timetable(old, _lessons(new), datetime(2026, 11, 30, tzinfo=dt_util.UTC),
+                                   datetime(2026, 12, 7, tzinfo=dt_util.UTC), dt_util.as_local, NAMES)
+    msg = texts.changes_message(changes, dt_util.as_local, date(2026, 12, 1))
+    assert msg == ("📅 **Heute, Di 1.12.**\n❌ 14:15 · **Deutsch** entfällt\n\n"
+                   "📅 **Morgen, Mi 2.12.**\n🔄 11:35 · **Deutsch** – 👤 ~~HMA~~ → **XYZ**")

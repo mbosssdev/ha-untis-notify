@@ -72,7 +72,7 @@ async def test_manager_uses_addon_directly(hass: HomeAssistant, env, freezer):  
     assert len(fake.calls) == 1 and fake.calls[0][1] == "436641234567@s.whatsapp.net"
     assert len(fake.calls[0][2]) <= 300
     assert fake.texts and fake.texts[-1][1] == "436647654321@s.whatsapp.net"
-    assert fake.texts[-1][2].startswith("*📝 Heimweg*\n")
+    assert fake.texts[-1][2].startswith("*📝 Heimweg*\n") and "*Hausübungen*" in fake.texts[-1][2]
     assert env.calls["wa_call"] == [] and env.calls["wa_msg"] == []
     assert result["status"] == "ok" and entry.runtime_data.addon is fake
 
