@@ -79,6 +79,7 @@ Alles in der Seitenleiste **Untis**:
 | **Erinnerungen, Änderungen** | Tab **Benachrichtigungen**. |
 | **Eigene WhatsApp-Gruppe** | Tab **Benachrichtigungen** → Kanal WhatsApp → **Eigene WhatsApp-Gruppe**: Name + Mitglieder → *Gruppe erstellen*. Danach landen alle Untis-Nachrichten in dieser Gruppe – getrennt von z. B. Alarmanlagen-Meldungen. Mitglieder müssen im Add-on freigegeben sein; wer nicht direkt hinzugefügt werden kann, bekommt einen Einladungslink. |
 | **Von welcher Nummer angerufen wird** | Das im Add-on gekoppelte WhatsApp-Konto. |
+| **Warnung, wenn WhatsApp ausfällt** | Tab **Benachrichtigungen** → „Warnung, wenn WhatsApp nicht verbunden ist, an“ – z. B. die Home-Assistant-App am Handy. Zusätzlich erscheint eine Meldung unter *Einstellungen → Reparaturen*, und der Sensor **WhatsApp-Verbindung** zeigt den Status. |
 
 Die Zugangsdaten werden – wie bei jeder Integration – nur in Home Assistant gespeichert.
 

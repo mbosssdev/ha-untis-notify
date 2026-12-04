@@ -25,6 +25,7 @@ CONF_TELEGRAM_CHAT = "telegram_chat_id"
 CONF_WA_CLIENT = "whatsapp_client"
 CONF_WA_TO = "whatsapp_to"
 CONF_NOTIFY_TARGET = "notify_target"
+CONF_ALERT_TARGET = "alert_target"  # notify service/entity for "WhatsApp is down" warnings
 
 # ------------------------------------------------------------------ lesson reminders
 CONF_BEFORE_START = "notify_before_start"

@@ -14,6 +14,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, TemplateError
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_point_in_time, async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -31,6 +32,7 @@ from .const import (
     CHANNEL_TELEGRAM,
     CHANNEL_WHATSAPP,
     CONF_ACTIVE_FROM,
+    CONF_ALERT_TARGET,
     CONF_ACTIVE_TO,
     CONF_BEFORE_END,
     CONF_BEFORE_END_MIN,
@@ -172,6 +174,9 @@ class UntisNotifyManager:
             http = async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar())
             self.untis = UntisClient(http, UntisLogin.from_dict(entry.data[CONF_UNTIS]))
         self._cache: dict[str, tuple[datetime, Any]] = {}
+        self.whatsapp_state: str | None = None  # None = not used / no add-on
+        self._whatsapp_bad_checks = 0
+        self._whatsapp_alerted = False
         self.status: dict[str, Any] = {"source": self.conf.get(CONF_SOURCE), "ok": None, "error": None,
                                        "last_refresh": None, "account": None, "lessons": 0}
         self.schedules: dict[str, Any] = {}  # subentry_id -> Schedule
@@ -242,6 +247,7 @@ class UntisNotifyManager:
         for schedule in self.schedules.values():
             schedule.plan(now)
 
+        await self._async_check_whatsapp()
         self.overview = await self.async_content(3, 7, True, None, None)
         self.overview_message = texts.build_message(self.overview, ["homework", "exams", "overdue"], dt_util.as_local)
         self.overview_speech = texts.build_speech(self.overview, ["homework", "exams", "overdue"], "", "", 1000)
@@ -512,6 +518,88 @@ class UntisNotifyManager:
             _LOGGER.warning("Nachricht über %s fehlgeschlagen: %s", channel, err)
             return False
         return True
+
+    # ================================================================ WhatsApp health
+
+    def _whatsapp_needed(self) -> list[str]:
+        """WhatsApp accounts this entry relies on (messages and/or calls)."""
+        clients = set()
+        if self.conf.get(CONF_CHANNEL) == CHANNEL_WHATSAPP:
+            clients.add(self.conf.get(CONF_WA_CLIENT) or "default")
+        for schedule in self.schedules.values():
+            if schedule.conf.get("enabled") and schedule.conf.get("action") in ("call", "both"):
+                clients.add(schedule.conf.get("call_client") or "default")
+        return sorted(clients)
+
+    async def _async_check_whatsapp(self) -> None:
+        try:
+            await self._async_check_whatsapp_inner()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("WhatsApp-Prüfung fehlgeschlagen: %s", err)
+
+    async def _async_check_whatsapp_inner(self) -> None:
+        """Every refresh: is WhatsApp connected? Raise a repair issue (and an optional phone alert) if not."""
+        needed = self._whatsapp_needed()
+        if not needed:
+            self.whatsapp_state = None
+            self._whatsapp_recovered()
+            return
+        addon = await self._async_addon()
+        if addon is None:
+            state = "no_addon" if not self.hass.services.has_service("whatsapp", "make_call") else None
+        else:
+            try:
+                states = await addon.async_status()
+                bad = [states.get(c, "unknown") for c in needed if states.get(c) != "connected"]
+                state = bad[0] if bad else "connected"
+            except AddonError:
+                state = "unreachable"
+            except Exception as err:  # noqa: BLE001 - a health check must never break the integration
+                _LOGGER.debug("WhatsApp-Status unbekannt: %s", err)
+                state = None
+        self.whatsapp_state = state
+        if state in (None, "connected"):
+            self._whatsapp_bad_checks = 0
+            self._whatsapp_recovered()
+            return
+        self._whatsapp_bad_checks += 1
+        # A short reconnect is normal; logged out / pairing / add-on down is reported at once.
+        if state in ("reconnecting", "connecting", "restarting") and self._whatsapp_bad_checks < 3:
+            return
+        ir.async_create_issue(
+            self.hass, DOMAIN, f"whatsapp_down_{self.entry.entry_id}", is_fixable=False,
+            severity=ir.IssueSeverity.ERROR, translation_key="whatsapp_down",
+            translation_placeholders={"entry": self.entry.title, "state": state})
+        if not self._whatsapp_alerted:
+            self._whatsapp_alerted = True
+            reason = {"pairing": "muss neu gekoppelt werden (QR-Code im Add-on scannen)",
+                      "logged_out": "wurde von WhatsApp abgemeldet – im Add-on neu koppeln",
+                      "unreachable": "das WhatsApp-Add-on läuft nicht",
+                      "no_addon": "kein WhatsApp-Add-on gefunden"}.get(state, f"Status: {state}")
+            await self._async_alert(f"⚠️ WhatsApp für „{self.entry.title}“ ist nicht verbunden",
+                                    f"Untis-Nachrichten und Anrufe kommen gerade nicht an: {reason}.")
+
+    def _whatsapp_recovered(self) -> None:
+        if self._whatsapp_alerted:
+            self._whatsapp_alerted = False
+            self.hass.async_create_task(self._async_alert(
+                f"✅ WhatsApp für „{self.entry.title}“ ist wieder verbunden", "Untis-Nachrichten kommen wieder an."))
+        ir.async_delete_issue(self.hass, DOMAIN, f"whatsapp_down_{self.entry.entry_id}")
+
+    async def _async_alert(self, title: str, message: str) -> None:
+        """Warning over a second way (e.g. the Home Assistant phone app) - WhatsApp itself may be down."""
+        target = str(self.conf.get(CONF_ALERT_TARGET) or "").strip()
+        if not target:
+            return
+        try:
+            if self.hass.states.get(target) is not None:
+                await self.hass.services.async_call(
+                    "notify", "send_message", {"entity_id": target, "title": title, "message": message}, blocking=True)
+            else:
+                await self.hass.services.async_call(
+                    "notify", target.removeprefix("notify."), {"title": title, "message": message}, blocking=True)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Warnung an %s fehlgeschlagen: %s", target, err)
 
     async def _async_addon(self) -> AddonApi | None:
         if self.addon is None:

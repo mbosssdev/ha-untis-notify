@@ -13,7 +13,7 @@ from .entity import UntisNotifyEntity
 async def async_setup_entry(hass: HomeAssistant, entry: UntisNotifyConfigEntry,
                             add: AddConfigEntryEntitiesCallback) -> None:
     manager = entry.runtime_data
-    add([HomeworkSensor(manager, "homework"), ExamSensor(manager, "exams")])
+    add([HomeworkSensor(manager, "homework"), ExamSensor(manager, "exams"), WhatsappSensor(manager, "whatsapp")])
     for schedule in manager.schedules.values():
         add([NextRunSensor(manager, "next_run", schedule), LastResultSensor(manager, "last_result", schedule)],
             config_subentry_id=schedule.id)
@@ -52,6 +52,20 @@ class ExamSensor(UntisNotifyEntity, SensorEntity):
         if not o:
             return {}
         return {"items": [{"date": e.day.isoformat(), "subject": o.name(e.subject), "text": e.text} for e in o.exams]}
+
+
+class WhatsappSensor(UntisNotifyEntity, SensorEntity):
+    """Is WhatsApp connected? (only meaningful when this entry uses WhatsApp)"""
+
+    _attr_icon = "mdi:whatsapp"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["connected", "pairing", "logged_out", "reconnecting", "connecting", "restarting",
+                     "disconnected", "recovery_paused", "unreachable", "no_addon", "unknown"]
+
+    @property
+    def native_value(self):
+        state = self.manager.whatsapp_state
+        return state if state in self._attr_options else (None if state is None else "unknown")
 
 
 class NextRunSensor(UntisNotifyEntity, SensorEntity):

@@ -423,8 +423,30 @@
       }
     }
   },
+  "issues": {
+    "whatsapp_down": {
+      "title": "WhatsApp für „{entry}“ ist nicht verbunden",
+      "description": "Untis-Nachrichten und Anrufe kommen gerade nicht an (Status: **{state}**).\n\n- **pairing / logged_out:** WhatsApp hat das Gerät abgemeldet. Öffne das WhatsApp-Add-on (Seitenleiste *Untis WhatsApp*) und scanne den QR-Code mit WhatsApp → *Verknüpfte Geräte*.\n- **unreachable:** Das Add-on läuft nicht. *Einstellungen → Apps → Untis Benachrichtigungen + WhatsApp → Starten*.\n\nDiese Meldung verschwindet von selbst, sobald WhatsApp wieder verbunden ist."
+    }
+  },
   "entity": {
     "sensor": {
+      "whatsapp": {
+        "name": "WhatsApp-Verbindung",
+        "state": {
+          "connected": "Verbunden",
+          "pairing": "Neu koppeln",
+          "logged_out": "Abgemeldet",
+          "reconnecting": "Verbindet neu",
+          "connecting": "Verbindet",
+          "restarting": "Startet neu",
+          "disconnected": "Getrennt",
+          "recovery_paused": "Pausiert",
+          "unreachable": "Add-on läuft nicht",
+          "no_addon": "Kein Add-on",
+          "unknown": "Unbekannt"
+        }
+      },
       "homework": {
         "name": "Hausübungen"
       },

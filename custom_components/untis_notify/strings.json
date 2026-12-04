@@ -423,8 +423,30 @@
       }
     }
   },
+  "issues": {
+    "whatsapp_down": {
+      "title": "WhatsApp for “{entry}” is not connected",
+      "description": "Untis messages and calls are not delivered right now (state: **{state}**).\n\n- **pairing / logged_out:** WhatsApp logged the device out. Open the WhatsApp add-on and scan the QR code with WhatsApp → *Linked devices*.\n- **unreachable:** The add-on is not running. *Settings → Apps → Untis Benachrichtigungen + WhatsApp → Start*.\n\nThis notice disappears by itself once WhatsApp is connected again."
+    }
+  },
   "entity": {
     "sensor": {
+      "whatsapp": {
+        "name": "WhatsApp connection",
+        "state": {
+          "connected": "Connected",
+          "pairing": "Pairing needed",
+          "logged_out": "Logged out",
+          "reconnecting": "Reconnecting",
+          "connecting": "Connecting",
+          "restarting": "Restarting",
+          "disconnected": "Disconnected",
+          "recovery_paused": "Paused",
+          "unreachable": "Add-on not running",
+          "no_addon": "No add-on",
+          "unknown": "Unknown"
+        }
+      },
       "homework": {
         "name": "Homework"
       },

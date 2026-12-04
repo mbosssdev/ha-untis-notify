@@ -28,6 +28,9 @@ const ERRORS = {
   recipient_not_allowed: "Diese Nummer zuerst im WhatsApp-Add-on unter „Anrufe → Erlaubte Rufnummern → Ausgehend“ freigeben.",
   not_connected: "WhatsApp ist im Add-on gerade nicht verbunden.",
 };
+const WA_STATE = { connected: "✅ verbunden", pairing: "❌ neu koppeln", logged_out: "❌ abgemeldet", reconnecting: "⏳ verbindet neu",
+  connecting: "⏳ verbindet", restarting: "⏳ startet neu", disconnected: "❌ getrennt", unreachable: "❌ Add-on läuft nicht",
+  no_addon: "❌ kein Add-on", unknown: "?" };
 const STATUS = { ok: "✅ OK", error: "❌ Fehler", unanswered: "📵 Nicht abgehoben", skipped: "⏭️ Übersprungen", running: "⏳ Läuft" };
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -168,7 +171,11 @@ class UntisNotifyPanel extends HTMLElement {
       ${st.ok === false ? "⚠️" : "✅"} ${src}
       ${st.error ? `<br><b>${esc(st.error)}</b>` : ""}
       <br><span class="muted">Stunden geladen: ${st.lessons ?? "–"} · zuletzt aktualisiert: ${fmtDate(st.last_refresh)}
-      · WhatsApp-Add-on: ${e.addon ? "verbunden" : (this._state.data.helpers.whatsapp_service ? "über WhatsApp-Integration" : "nicht gefunden")}</span>
+      · WhatsApp: ${WA_STATE[e.whatsapp_state] || (e.addon ? "Add-on gefunden" : (this._state.data.helpers.whatsapp_service ? "über WhatsApp-Integration" : "nicht gefunden"))}</span>
+      ${["pairing", "logged_out", "unreachable", "no_addon"].includes(e.whatsapp_state) ? `<br><b class="errtxt">⚠️ WhatsApp ist nicht verbunden – ${
+        e.whatsapp_state === "unreachable" ? "das WhatsApp-Add-on läuft nicht (Einstellungen → Apps → starten)." :
+        e.whatsapp_state === "no_addon" ? "kein WhatsApp-Add-on gefunden." :
+        "im WhatsApp-Add-on (Seitenleiste „Untis WhatsApp“) per QR-Code neu koppeln."}</b>` : ""}
       <button class="small" data-action="refresh">↻ Aktualisieren</button></div>`;
   }
 
@@ -328,6 +335,8 @@ class UntisNotifyPanel extends HTMLElement {
         <label>Notify-Dienst <select name="notify_target">${opt(h.notify.map((n) => [n, n]), o.notify_target, "bitte wählen")}</select></label>
       </div>
       <div class="buttons"><button type="button" data-action="test-message">✉️ Testnachricht senden</button></div>
+      <label>Warnung, wenn WhatsApp nicht verbunden ist, an <select name="alert_target">${opt(h.notify.map((n) => [n, n]), o.alert_target, "keine Warnung")}</select></label>
+      <div class="muted">Am besten die Home-Assistant-App am Handy (notify.mobile_app_…) – über WhatsApp selbst ginge die Warnung ja nicht.</div>
 
       <h2>🔔 Erinnerungen an Stunden</h2>
       <div class="cols">

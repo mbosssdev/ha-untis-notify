@@ -36,7 +36,7 @@ OPTION_KEYS = set(DEFAULTS) | {
     "timetable_calendar", "homework_entity", "exam_calendar", "telegram_config_entry", "telegram_chat_id",
     "whatsapp_client", "whatsapp_to", "notify_target", "active_from", "active_to", "changes_quiet_from",
     "changes_quiet_to", "template_start_title", "template_start_message", "template_half_title",
-    "template_half_message", "template_end_title", "template_end_message", "whatsapp_group_name",
+    "template_half_message", "template_end_title", "template_end_message", "whatsapp_group_name", "alert_target",
 }
 SCHEDULE_KEYS = set(SCHEDULE_DEFAULTS) | {"free_day_time", "not_before", "not_after"}
 
@@ -87,6 +87,7 @@ def _entry_json(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
                   "server": login.get("server"), "school": login.get("school"), "user": login.get("user")},
         "status": manager.status if manager else {"ok": False, "error": f"Eintrag nicht geladen ({entry.state.value})"},
         "addon": bool(manager and manager.addon),
+        "whatsapp_state": manager.whatsapp_state if manager else None,
         "schedules": [_schedule_json(entry, s) for s in entry.subentries.values() if s.subentry_type == SUBENTRY_SCHEDULE],
         "homework": [{"due": h.due.isoformat(), "subject": overview.name(h.subject), "text": h.text}
                      for h in overview.homework] if overview else [],

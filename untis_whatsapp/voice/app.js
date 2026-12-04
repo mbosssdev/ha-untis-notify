@@ -37,12 +37,28 @@ function isolatedHttpClient(client, { live }) {
   } };
 }
 
+/**
+ * Keep the add-on alive when the WhatsApp library rejects a promise nobody awaits
+ * (e.g. "Connection Closed" while WhatsApp logs the linked device out). Without this,
+ * Node exits and Home Assistant gets no messages until someone restarts the add-on.
+ */
+let rejectionGuard = false;
+function installRejectionGuard(logger) {
+  if (rejectionGuard) return;
+  rejectionGuard = true;
+  process.on("unhandledRejection", (reason) => {
+    const message = reason instanceof Error ? reason.message : String(reason);
+    logger.warn?.("Ignored unhandled WhatsApp error; the connection recovers on its own.", { error:message });
+  });
+}
+
 async function startVoiceApp({
   rawOptions, optionsPath="/data/options.json", dataRoot="/data", logger=console, simulation=false,
   startAddonFn=startAddon, controllerOptions={},
   baileysLoader=() => import(pathToFileURL(baseRequire.resolve("@whiskeysockets/baileys")).href),
   readFile=fs.readFile, listenFn, recordingStore, installUntis=installIntegration, ...runtimeOptions
 } = {}) {
+  installRejectionGuard(logger);
   const raw = rawOptions || JSON.parse(await readFile(optionsPath,"utf8"));
   const options = parseVoiceOptions(raw, { simulation });
   // Bundled "Untis Benachrichtigungen" integration: keep /config/custom_components in sync.

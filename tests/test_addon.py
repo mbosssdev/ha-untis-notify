@@ -58,6 +58,9 @@ class FakeAddon:
     async def async_send_text(self, client_id, to, text):
         self.texts.append((client_id, to, text))
 
+    async def async_status(self):
+        return {"default": "connected"}
+
 
 async def test_manager_uses_addon_directly(hass: HomeAssistant, env, freezer):  # noqa: F811
     freezer.move_to("2026-11-30T12:00:00+01:00")
@@ -221,3 +224,77 @@ async def test_addon_group_members_filters_home_assistant(hass: HomeAssistant, a
     members = await AddonApi(hass, URL, "t").async_group_members("default", "1@g.us")
     assert [m.get("jid") or m.get("lid") for m in members] == ["436641234567@s.whatsapp.net", "2@lid"]
     assert aioclient_mock.mock_calls[0][2] == {"clientId": "default", "to": "1@g.us"}
+
+
+async def test_whatsapp_health_issue_and_alert(hass: HomeAssistant, env, freezer):  # noqa: F811
+    from homeassistant.helpers import issue_registry as ir
+
+    freezer.move_to("2026-12-04T15:00:00+01:00")
+    alerts = []
+
+    async def notify_handler(call):
+        alerts.append(dict(call.data))
+
+    hass.services.async_register("notify", "mobile_app_handy", notify_handler)
+
+    class StatusAddon(FakeAddon):
+        state = "connected"
+
+        async def async_status(self):
+            if self.state == "down":
+                raise AddonError("nicht erreichbar")
+            return {"default": self.state}
+
+    fake = StatusAddon(hass)
+    with patch("custom_components.untis_notify.manager.async_find_addon", return_value=fake):
+        entry = await _setup(hass, {"channel": "whatsapp", "whatsapp_to": "120363000000000001@g.us",
+                                    "alert_target": "notify.mobile_app_handy"})
+        m = entry.runtime_data
+        issue_id = f"whatsapp_down_{entry.entry_id}"
+        registry = ir.async_get(hass)
+        assert m.whatsapp_state == "connected" and registry.async_get_issue(DOMAIN, issue_id) is None
+
+        fake.state = "logged_out"
+        await m.async_refresh()
+        await hass.async_block_till_done()
+        issue = registry.async_get_issue(DOMAIN, issue_id)
+        assert issue is not None and issue.translation_placeholders["state"] == "logged_out"
+        assert len(alerts) == 1 and "nicht verbunden" in alerts[0]["title"] and "neu koppeln" in alerts[0]["message"]
+        await m.async_refresh()  # still down: no second alert
+        assert len(alerts) == 1
+
+        fake.state = "connected"
+        await m.async_refresh()
+        await hass.async_block_till_done()
+        assert registry.async_get_issue(DOMAIN, issue_id) is None
+        assert len(alerts) == 2 and "wieder verbunden" in alerts[1]["title"]
+
+        fake.state = "reconnecting"  # short reconnects are tolerated
+        await m.async_refresh()
+        assert registry.async_get_issue(DOMAIN, issue_id) is None
+
+        fake.state = "down"
+        await m.async_refresh()
+        await hass.async_block_till_done()
+        assert m.whatsapp_state == "unreachable" and registry.async_get_issue(DOMAIN, issue_id) is not None
+        assert "läuft nicht" in alerts[-1]["message"]
+        sensor = [s for s in hass.states.async_all("sensor") if s.attributes.get("options") and "no_addon" in s.attributes["options"]]
+        assert sensor and sensor[0].state == "unreachable"
+
+
+async def test_whatsapp_health_not_needed(hass: HomeAssistant, env, freezer):  # noqa: F811
+    freezer.move_to("2026-12-04T15:00:00+01:00")
+    entry = await _setup(hass, {"channel": "telegram"})
+    assert entry.runtime_data.whatsapp_state is None
+
+
+async def test_broken_status_check_does_not_break_setup(hass: HomeAssistant, env, freezer):  # noqa: F811
+    freezer.move_to("2026-12-04T15:00:00+01:00")
+
+    class Weird(FakeAddon):
+        async def async_status(self):
+            raise RuntimeError("kaputt")
+
+    with patch("custom_components.untis_notify.manager.async_find_addon", return_value=Weird(hass)):
+        entry = await _setup(hass, {"channel": "whatsapp", "whatsapp_to": "1@g.us"})
+    assert entry.runtime_data.whatsapp_state is None

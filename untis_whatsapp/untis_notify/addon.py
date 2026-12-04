@@ -52,6 +52,19 @@ class AddonApi:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise AddonError(f"WhatsApp-Add-on nicht erreichbar: {err}") from err
 
+    async def async_status(self) -> dict[str, str]:
+        """Connection state per WhatsApp account: connected, pairing, logged_out, reconnecting, ..."""
+        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        try:
+            async with async_get_clientsession(self.hass).get(
+                    f"{self.url}/status", headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status >= 400:
+                    raise AddonError(f"HTTP {resp.status}", resp.status)
+                data = await resp.json(content_type=None)
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise AddonError(f"WhatsApp-Add-on nicht erreichbar: {err}") from err
+        return {c.get("id"): c.get("state") for c in (data or {}).get("clients") or [] if c.get("id")}
+
     async def async_call(self, client_id: str, to: str, message: str) -> None:
         data = await self._post("voice/call", {"clientId": client_id, "to": to, "message": message})
         if data.get("status") != "calling":
